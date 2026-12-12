@@ -6,7 +6,7 @@
 
 Executor pessoal auto-hospedado para conectar o ChatGPT e clientes MCP compatíveis ao seu Mac, com execução automática em Docker, perfil nativo de desenvolvimento opcional, arquivos persistentes e fila de tarefas.
 
-![Versão](https://img.shields.io/badge/vers%C3%A3o-0.5.0-2563eb)
+![Versão](https://img.shields.io/badge/vers%C3%A3o-0.6.0-2563eb)
 ![Python](https://img.shields.io/badge/Python-3.12-3776ab)
 ![Plataforma](https://img.shields.io/badge/plataforma-macOS-black)
 ![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-16a34a)
@@ -100,6 +100,10 @@ O resultado esperado é `passed: true` e o marcador `MCP_LOCAL_GENERAL_PERSISTEN
 
 Utilize somente cópias de trabalho autorizadas, revisadas e com backup. Não coloque chaves, tokens, dados pessoais nem a configuração privada do executor nessa pasta.
 
+## Acesso HTTPS opcional no Docker (0.6.0)
+
+Habilite localmente a saída HTTPS para GitHub, PyPI, npm e Node.js, usando a mesma imagem e o mesmo diretório `/workspace`. O template offline permanece disponível. Requer Docker Engine 28 ou superior. Consulte [acesso externo e limites](docs/development.md#acesso-https-opcional) antes de ativar. O workspace compartilhado deve conter somente dados autorizados, sem segredos.
+
 ## Perfil nativo de desenvolvimento (opcional)
 
 O perfil automático nativo exige uma conta macOS padrão separada, denominada `meumcp`, sem privilégios administrativos, sem acesso sudo, sem arquivos ou credenciais pessoais e com conexão MCP exclusiva do operador. Não habilite na sua conta pessoal. Os processos nativos têm acesso aos recursos disponíveis para essa conta, inclusive rede, e não constituem sandbox. A instalação principal conserva sua política de aprovação. Consulte [configuração, limites e verificação](docs/native-development.md) antes de habilitar.
@@ -122,9 +126,10 @@ A ferramenta `submit_docker_command` aceita comandos personalizados em templates
 | Receitas nativas | Conforme configuração local |
 | Comandos nativos avulsos (`submit_terminal_job`) | Aprovação explícita por job no Mac |
 | Desenvolvimento nativo (`submit_development_command`) | Automático somente no perfil dedicado, ativado localmente |
-| Rede, socket Docker, montagens arbitrárias e credenciais do host | Indisponíveis nos jobs Docker |
+| Rede externa | HTTPS CONNECT para endpoints públicos autorizados no template `general/development-online`; demais templates offline |
+| Socket Docker, montagens arbitrárias e credenciais do host | Indisponíveis nos jobs Docker |
 
-A imagem padrão oferece Python. Há um Dockerfile opcional para preparar previamente uma imagem com Git, Node.js, npm e ferramentas de compilação. Jobs offline não baixam dependências nem clonam repositórios remotos. Consulte o [guia de desenvolvimento](docs/development.md).
+A imagem padrão oferece Python. Há um Dockerfile opcional para preparar previamente uma imagem com Git, Node.js, npm e ferramentas de compilação. Jobs offline não baixam dependências nem clonam repositórios remotos. O perfil online opcional pode baixar dependências públicas para `/workspace`. Consulte o [guia de desenvolvimento](docs/development.md).
 
 ## Validação e limitações
 

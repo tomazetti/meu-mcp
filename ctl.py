@@ -14,6 +14,7 @@ import core
 import worker
 import native
 import native_dev
+import egress_proxy
 
 ROOT=Path(__file__).resolve().parent
 
@@ -65,10 +66,12 @@ def init_general(image=None, confirmed=False):
         if existing is None and any(root.iterdir()): raise ValueError('First-time workspace must be empty; stage reviewed data after setup')
     else: root.mkdir(mode=0o700)
     existing_templates=cfg['projects'].get('general',{})
-    if set(existing_templates)-{'development'} or ('development' in existing_templates and existing_templates['development'].get('persistent_workspace')!='general'):
+    if set(existing_templates)-{'development','development-online'} or ('development' in existing_templates and existing_templates['development'].get('persistent_workspace')!='general'):
         raise ValueError('Existing general project conflicts; review locally')
     # Only this fixed template may attach the general staging directory.
     cfg['projects']['general']={'development':{'description':'General cross-project development, persistent /workspace, offline','image':image,'argv':['/usr/local/bin/python','-c','print("MCP_LOCAL_GENERAL_READY")'],'workdir':'/workspace','timeout':1800,'approval_required':False,'allow_ad_hoc':True,'persistent_workspace':'general'}}
+    if 'development-online' in existing_templates:
+        cfg['projects']['general']['development-online']={**existing_templates['development-online'],'image':image}
     ncfg['workspaces']['general']=w
     paths=[core.home()/'native.json',core.home()/'projects.json']
     old=[p.read_bytes() if p.exists() else None for p in paths]
@@ -82,6 +85,68 @@ def init_general(image=None, confirmed=False):
             else: atomic_private_json(path,json.loads(data))
         raise
     return {'enabled':True,'project':'general','template':'development','workspace':'general','container_path':'/workspace','approval_required':False,'network':False,'host_directory':str(root)}
+
+
+def enable_online(private_confirmed=False,shared_confirmed=False,hosts=None):
+    if not private_confirmed or not shared_confirmed:
+        raise SystemExit('Confirm exclusive plugin access and that the shared workspace contains no secrets or sensitive data.')
+    if os.getuid()==0:
+        raise SystemExit('Do not run as root or with sudo.')
+    cfg=core.config()
+    core.general_root()
+    base=core.recipe('general','development')
+    if hosts is None:
+        hosts=list(egress_proxy.DEFAULT_HOSTS)
+    egress_proxy.validate_hosts(hosts)
+    # Scope the only network-enabled template to the same approved image and workspace.
+    cfg['projects']['general']['development-online']={**base,
+        'description':'General development, shared /workspace, allowlisted HTTPS CONNECT',
+        'egress_hosts':hosts,'egress_generation':uuid.uuid4().hex}
+    target=core.home()/'projects.json'
+    old=json.loads(target.read_text())
+    try:
+        atomic_private_json(target,cfg)
+        core.config()
+    except BaseException:
+        atomic_private_json(target,old)
+        raise
+    return core.list_projects()['general']
+
+
+def disable_online():
+    cfg=core.config()
+    cfg['projects'].get('general',{}).pop('development-online',None)
+    atomic_private_json(core.home()/'projects.json',cfg)
+    return {'enabled':False,'notice':'Queued online jobs fail revalidation. Cancel and inspect running jobs separately.'}
+
+
+def verify_online():
+    base=core.recipe('general','development-online')
+    # Probe only a public, locally allowed endpoint with a small request.
+    targets={'pypi.org':'https://pypi.org/simple/pip/',
+             'registry.npmjs.org':'https://registry.npmjs.org/-/ping',
+             'github.com':'https://github.com/'}
+    urls=[url for host,url in targets.items() if host in base['egress_hosts']]
+    if not urls:
+        raise ValueError('Verification requires at least one of pypi.org, registry.npmjs.org or github.com')
+    code=('import urllib.request, urllib.error; urls='+repr(urls)+'\n'
+          'for url in urls:\n'
+          '    with urllib.request.urlopen(url, timeout=15) as response:\n'
+          '        assert response.status==200; response.read(1); print("HTTPS_OK", url)\n'
+          'print("MEU_MCP_ONLINE_OK")')
+    job=core.submit_docker_command('general','development-online',['/usr/local/bin/python','-c',code],120)
+    deadline=time.monotonic()+180
+    while time.monotonic()<deadline:
+        result=core.status(job['id'])
+        if result['state'] in core.FINAL:
+            log=core.logs(job['id'])
+            if result['state']!='succeeded' or result['exit_code']!=0 or 'MEU_MCP_ONLINE_OK' not in log['text']:
+                raise RuntimeError('Online smoke failed; inspect job '+job['id'])
+            return {'passed':True,'job_id':job['id'],'marker':'MEU_MCP_ONLINE_OK','log':log['text']}
+        if result['state'] in ('pending_approval','cleanup_pending'):
+            raise RuntimeError('Unexpected state for job '+job['id'])
+        time.sleep(.5)
+    raise RuntimeError('Online smoke not finished; inspect job '+job['id'])
 
 
 def init_native_development(private_confirmed=False,dedicated_confirmed=False):
@@ -204,6 +269,12 @@ def main():
     for n in ('init-demo','init-native-demo','status','projects','workspaces','jobs','audit','validate-config'): sub.add_parser(n)
     s=sub.add_parser('init-general'); s.add_argument('--image'); s.add_argument('--confirm-private-plugin',action='store_true')
     sub.add_parser('verify-general')
+    s=sub.add_parser('enable-online')
+    s.add_argument('--confirm-private-plugin',action='store_true')
+    s.add_argument('--confirm-shared-workspace',action='store_true')
+    s.add_argument('--allow-host',action='append')
+    sub.add_parser('disable-online')
+    sub.add_parser('verify-online')
     s=sub.add_parser('init-native-development')
     s.add_argument('--confirm-private-plugin',action='store_true')
     s.add_argument('--confirm-dedicated-account',action='store_true')
@@ -220,6 +291,9 @@ def main():
     elif a.cmd=='init-native-demo': native.init_demo(); out=native.list_workspaces()
     elif a.cmd=='init-general': out=init_general(a.image,a.confirm_private_plugin)
     elif a.cmd=='verify-general': out=verify_general()
+    elif a.cmd=='enable-online': out=enable_online(a.confirm_private_plugin,a.confirm_shared_workspace,a.allow_host)
+    elif a.cmd=='disable-online': out=disable_online()
+    elif a.cmd=='verify-online': out=verify_online()
     elif a.cmd=='init-native-development': out=init_native_development(a.confirm_private_plugin,a.confirm_dedicated_account)
     elif a.cmd=='revoke-native-development': out=revoke_native_development()
     elif a.cmd=='verify-native-development': out=verify_native_development()

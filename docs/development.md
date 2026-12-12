@@ -10,6 +10,7 @@
 | `native.py` | Operações de arquivos e política nativa |
 | `host_worker.py` | Execução de comandos nativos autorizados |
 | `native_dev.py` | Perfil nativo automático opt-in em conta dedicada |
+| `egress_proxy.py` | Proxy HTTPS CONNECT com lista local de endpoints autorizados |
 | `ctl.py` | CLI do operador local |
 | `mcp-stdio` | Inicialização do servidor stdio com ambiente limpo |
 
@@ -27,7 +28,7 @@ Os testes unitários usam diretórios temporários e simulam operações Docker 
 
 ## Imagem de desenvolvimento opcional
 
-A imagem padrão é uma imagem Python local revisada e fixada por ID imutável. Para incluir Git, compiladores C/C++, Node.js e npm, revise o `Dockerfile.development` e construa a imagem localmente enquanto estiver conectado à internet. As versões das dependências variam conforme a imagem base e os repositórios de pacotes. Esse build opcional ainda não foi homologado integralmente nem auditado de forma independente. Os jobs continuam offline. Não coloque chaves ou dados privados na imagem.
+A imagem padrão é uma imagem Python local revisada e fixada por ID imutável. Para incluir Git, compiladores C/C++, Node.js e npm, revise o `Dockerfile.development` e construa a imagem localmente enquanto estiver conectado à internet. As versões das dependências variam conforme a imagem base e os repositórios de pacotes. Esse build opcional foi validado em Apple Silicon com Python, Git, Node.js, npm, GCC e Make. Não há auditoria independente. Os jobs continuam offline por padrão. Não coloque chaves ou dados privados na imagem.
 
 ```sh
 cd ~/mcp-local
@@ -38,6 +39,22 @@ docker build -f Dockerfile.development -t meu-mcp-development:0.4.0 .
 ```
 
 Coloque somente cópias de trabalho autorizadas em `~/MCP-Local-Work`. Dependências exigidas por jobs offline devem estar na imagem ou no workspace aprovado. Não execute automaticamente no host código produzido por jobs não confiáveis. Para tarefas que exijam rede ou APIs específicas do macOS, utilize o [perfil nativo dedicado](native-development.md) quando habilitado ou outra integração autorizada, sem desabilitar o isolamento do Docker.
+
+## Acesso HTTPS opcional
+
+A partir da versão 0.6.0, o perfil `general/development-online` usa a mesma imagem e o mesmo `/workspace` de `general/development`, sem outra conta macOS. Requer Docker Engine 28 ou superior com gateway bridge isolado. A rede interna do job acessa um proxy efêmero; o proxy conecta a endpoints IPv4 públicos autorizados na porta 443. Não há portas publicadas, montagens de credenciais ou socket Docker no job ou no proxy. Consulte [segurança](../SECURITY.md) para limites do CONNECT e do isolamento. Não armazene segredos ou dados sensíveis no workspace compartilhado.
+
+Após atualizar o servidor e confirmar que somente você pode invocar o MCP e que todos os arquivos do workspace podem ser usados por jobs online:
+
+```sh
+cd ~/mcp-local
+.venv/bin/python ctl.py enable-online --confirm-private-plugin --confirm-shared-workspace
+.venv/bin/python ctl.py verify-online
+```
+
+A lista padrão inclui GitHub e endpoints de downloads, PyPI e pythonhosted, registry npm e nodejs.org. Se precisar de outra origem pública autorizada, a opção local repetível `--allow-host` substitui toda a lista padrão por nomes DNS exatos; use somente os destinos necessários. Consulte `ctl.py projects`. Cada ativação gera nova autorização, invalidando jobs online antigos ainda não iniciados. Para desabilitar: `.venv/bin/python ctl.py disable-online`. Cancele e inspecione jobs em execução separadamente.
+
+Use `submit_docker_command` com `project: general` e `template: development-online` apenas para tarefas que precisam de rede. Para instalações persistentes de Python, use um ambiente virtual em `/workspace` ou `pip install --target` em uma subpasta de projeto; para npm, instale no diretório do projeto. O sistema raiz permanece somente leitura e não permite instalações administrativas. A rede externa exige clientes compatíveis com HTTPS_PROXY, como Git HTTPS, pip e npm. SSH, HTTP sem TLS, registros privados com credenciais e rede irrestrita não são habilitados. Use a variante offline quando a rede não for necessária.
 
 ## Operação local
 
