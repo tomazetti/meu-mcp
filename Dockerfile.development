@@ -1,0 +1,6 @@
+# Optional locally reviewed image build. Jobs themselves remain offline.
+FROM python:3.12-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates git build-essential nodejs npm \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /workspace

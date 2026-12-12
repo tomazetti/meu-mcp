@@ -1,0 +1,5 @@
+#!/bin/sh
+# MCP stdout is reserved for protocol messages. Do not inherit runtime API keys.
+set -eu
+ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+exec /usr/bin/env -i HOME="$HOME" PATH=/usr/bin:/bin MCP_LOCAL_HOME="$HOME/.mcp-local" "$ROOT/.venv/bin/python" "$ROOT/server.py"
