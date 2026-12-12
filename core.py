@@ -41,7 +41,7 @@ def config():
         if not NAME.fullmatch(project) or not isinstance(jobs, dict):
             raise ValueError('Invalid project')
         for name, r in jobs.items():
-            if not NAME.fullmatch(name) or not isinstance(r, dict) or (set(r)-{'allow_ad_hoc','persistent_workspace','egress_hosts'}) != {'description','image','argv','timeout','approval_required','workdir'}:
+            if not NAME.fullmatch(name) or not isinstance(r, dict) or (set(r)-{'allow_ad_hoc','persistent_workspace','egress_hosts','egress_generation'}) != {'description','image','argv','timeout','approval_required','workdir'}:
                 raise ValueError('Invalid recipe')
             if not isinstance(r['image'], str) or not IMAGE.fullmatch(r['image']):
                 raise ValueError('Image must be an immutable local image ID')
@@ -55,10 +55,12 @@ def config():
             if type(r.get('allow_ad_hoc',False)) is not bool or (r.get('allow_ad_hoc',False) and r['approval_required']):
                 raise ValueError('Ad hoc Docker jobs require an explicitly enabled automatic image template')
             online=(project,name)==('general','development-online')
-            if 'egress_hosts' in r or online:
+            if 'egress_hosts' in r or 'egress_generation' in r or online:
                 if not online or r.get('persistent_workspace')!='general' or 'egress_hosts' not in r:
                     raise ValueError('Egress is restricted to general/development-online')
                 egress_proxy.validate_hosts(r['egress_hosts'])
+                if not isinstance(r.get('egress_generation'),str) or not ID.fullmatch(r['egress_generation']):
+                    raise ValueError('Missing local egress authorization generation')
                 offline=jobs.get('development',{})
                 if not isinstance(offline,dict) or offline.get('image')!=r['image'] or offline.get('persistent_workspace')!='general':
                     raise ValueError('Online and offline templates must share the approved image and workspace')
@@ -167,6 +169,7 @@ def docker_command_spec(project, template, argv, timeout):
         spec['persistent_workspace']='general'
     if base.get('egress_hosts'):
         spec['egress_hosts']=base['egress_hosts']
+        spec['egress_generation']=base['egress_generation']
     return spec
 
 

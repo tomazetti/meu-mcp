@@ -1,6 +1,6 @@
 ---
 name: meu-mcp
-description: Utilizar o Meu MCP como executor complementar de desenvolvimento no Mac, em qualquer projeto, para tarefas autorizadas que exigem arquivos, terminal, Git, instalação de dependências, testes, CI, compilação, Docker ou ferramentas locais. Verificar as capacidades reais do servidor antes de pedir execução manual. Priorizar general/development para Docker e usar o perfil nativo dedicado da versão 0.5.0 somente quando habilitado localmente. Respeitar as permissões, a conta dedicada, as aprovações restantes e os controles de segurança.
+description: Utilizar o Meu MCP como executor complementar de desenvolvimento no Mac, em qualquer projeto, para tarefas autorizadas que exigem arquivos, terminal, Git, instalação de dependências, testes, CI, compilação, Docker ou ferramentas locais. Verificar as capacidades reais do servidor antes de pedir execução manual. Priorizar general/development para Docker, utilizar general/development-online para HTTPS autorizado a partir da versão 0.6.0 e usar o perfil nativo dedicado da versão 0.5.0 somente quando habilitado localmente. Respeitar as permissões, a conta dedicada, as aprovações restantes e os controles de segurança.
 ---
 
 # Meu MCP
@@ -9,7 +9,7 @@ description: Utilizar o Meu MCP como executor complementar de desenvolvimento no
 
 1. Preferir ferramentas diretas e conectores oficiais quando suficientes. Acionar Meu MCP quando a execução local for necessária.
 2. Descobrir as ferramentas pelo catálogo real do cliente, inclusive quando a integração ainda aparece como MCP Local. Consultar `system_status`, `list_projects` e `list_workspaces`. Confirmar versão, worker, Docker e capacidades autorizadas.
-3. Para scripts, testes e compilações offline, usar `general/development` se `allow_ad_hoc: true` e `approval_required: false`. Para rede, ferramentas macOS, instalações e CI incompatível com Docker, verificar `development_commands_enabled: true` em `native-development` e a presença de `submit_development_command`. Não exigir cadastro por projeto.
+3. Para scripts, testes e compilações offline, usar `general/development` se `allow_ad_hoc: true` e `approval_required: false`. Para downloads e instalações de dependências públicas, usar `general/development-online` somente quando `list_projects` confirmar `network: https_proxy`, `approval_required: false` e o destino estiver em `egress_hosts`. Para ferramentas macOS e CI incompatível com Docker, verificar `development_commands_enabled: true` em `native-development` e a presença de `submit_development_command`. Não exigir cadastro por projeto.
 4. Executar somente operações cobertas pela autorização do usuário e pela política local. Não pedir aprovação adicional para tarefas rotineiras já autorizadas. Utilizar a capacidade de menor privilégio suficiente.
 5. Verificar o ID, estado terminal, código de saída e logs. Registrar resultados e impedimentos comprovados.
 
@@ -17,7 +17,11 @@ description: Utilizar o Meu MCP como executor complementar de desenvolvimento no
 
 Usar `submit_docker_command` com `project: general`, `template: development`, executável absoluto no container e argumentos separados. Respeitar o timeout do template (normalmente 1800 segundos). O workspace `general` corresponde a `/workspace` no container e persiste entre jobs. O caminho legado no Mac é `~/MCP-Local-Work`. Organizar por subpastas sem tratá-las como isolamento de segurança.
 
-O container permanece offline, sem socket Docker, credenciais herdadas ou acesso ao restante do host. Verificar executáveis, dependências e arquivos antes de executar. Não presumir Git, Node.js, npm ou PostgreSQL instalados. Obter fontes e artefatos por conectores autorizados, quando necessário.
+O perfil `development` permanece offline. Ambos os perfis Docker usam o mesmo workspace, imagem e limites, sem socket Docker ou credenciais herdadas. Verificar executáveis, dependências e arquivos antes de executar. Não presumir Git, Node.js, npm ou PostgreSQL instalados. Obter fontes e artefatos por conectores autorizados, quando necessário.
+
+## Docker com HTTPS (v0.6.0)
+
+Usar `general/development-online` somente se habilitado localmente e a tarefa exigir rede. Usar Git por HTTPS, pip e npm para dependências públicas e destinos exatos retornados em `egress_hosts`. Instalar dependências em subpastas ou ambientes virtuais de `/workspace` para persistência. Não usar sudo nem instalar no sistema raiz. Não transmitir dados sensíveis, credenciais ou arquivos privados; os dois perfis compartilham `/workspace` e o proxy CONNECT não controla o conteúdo enviado. Se o destino não estiver autorizado ou a conexão falhar, não contornar a lista, DNS, proxy ou isolamento. Usar conectores oficiais quando adequados e comunicar a limitação. A ativação/revogação da rede é exclusivamente local e não deve ser feita por jobs.
 
 ## Desenvolvimento nativo (v0.5.0)
 

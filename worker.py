@@ -68,7 +68,7 @@ def proxy_args(docker,jid,r):
     source=core.Path(__file__).with_name('egress_proxy.py').read_text()
     return [docker,'create','--name',proxy,'--label','mcp-local.managed=1',
             '--pull=never','--network='+external,'--read-only','--cap-drop=ALL',
-            '--security-opt=no-new-privileges:true','--pids-limit=64',
+            '--security-opt=no-new-privileges:true','--sysctl','net.ipv4.ip_forward=0','--pids-limit=64',
             '--memory=128m','--memory-swap=128m','--cpus=.5','--user=65534:65534',
             '--log-driver=none','--tmpfs','/tmp:rw,nosuid,nodev,size=16m,mode=1777',
             '--env','HOME=/tmp',*proxy_env(),'--entrypoint','/usr/local/bin/python',
@@ -168,6 +168,7 @@ def execute(docker,row):
             core.append_log(jid,b'Docker container creation failed. Consult local Docker diagnostics.\n'); return
         if STOP or is_cancelled(jid):
             state='cancelled'; return
+        core.verify_docker(row['project'],row['recipe'],r)
         proc=subprocess.Popen([docker,'start','-a',name(jid)],env=docker_env(),stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
         start=time.monotonic(); beat=start
         with selectors.DefaultSelector() as sel:

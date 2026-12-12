@@ -32,4 +32,22 @@ jobs:
             sh -n "$script"
           done
       - name: Verificar sintaxe Python
-        run: python -m compileall -q core.py ctl.py native.py worker.py host_worker.py server.py smoke_mcp.py tests
+        run: python -m compileall -q core.py ctl.py native.py native_dev.py egress_proxy.py worker.py host_worker.py server.py smoke_mcp.py tests
+
+  online-integration:
+    name: Integração Docker HTTPS (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Preparar imagem pública revisável
+        run: |
+          docker version
+          docker pull python:3.12-slim
+      - name: Testar acesso permitido, bloqueios e persistência
+        run: PYTHONPATH=. python tests/integration_online.py

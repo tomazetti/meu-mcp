@@ -101,7 +101,7 @@ def enable_online(private_confirmed=False,shared_confirmed=False,hosts=None):
     # Scope the only network-enabled template to the same approved image and workspace.
     cfg['projects']['general']['development-online']={**base,
         'description':'General development, shared /workspace, allowlisted HTTPS CONNECT',
-        'egress_hosts':hosts}
+        'egress_hosts':hosts,'egress_generation':uuid.uuid4().hex}
     target=core.home()/'projects.json'
     old=json.loads(target.read_text())
     try:

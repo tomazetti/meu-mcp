@@ -1,6 +1,6 @@
 # Contratos e diagnóstico
 
-Descobrir o esquema real do cliente. A versão 0.5.0 mantém as 14 ferramentas anteriores e acrescenta `submit_development_command`.
+Descobrir o esquema real do cliente. A versão 0.6.0 mantém as 15 ferramentas da versão 0.5.0 e acrescenta o template Docker online opcional.
 
 | Ferramenta | Parâmetros principais |
 | --- | --- |
@@ -27,6 +27,14 @@ Docker geral, quando habilitado:
 ```json
 {"project":"general","template":"development","argv":["/usr/local/bin/python","-c","from pathlib import Path; assert Path('/workspace').is_dir(); print('GENERAL_OK')"],"timeout":30}
 ```
+
+Docker HTTPS, somente se `general/development-online` estiver habilitado e `pypi.org` constar em `egress_hosts`:
+
+```json
+{"project":"general","template":"development-online","argv":["/usr/local/bin/python","-c","import urllib.request; print(urllib.request.urlopen('https://pypi.org/simple/pip/',timeout=15).status)"],"timeout":30}
+```
+
+Os perfis Docker compartilham `/workspace`. O perfil online não autoriza rede arbitrária, credenciais, dados sensíveis ou acesso adicional ao host.
 
 Desenvolvimento nativo, somente após ativação local confirmada:
 

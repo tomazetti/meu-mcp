@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.6.0
+
+- Perfil Docker online opcional com proxy CONNECT para destinos públicos localmente aprovados, rede interna isolada e sem novos acessos ao host.
+- Mesmo workspace persistente e imagem do perfil offline. Ativação e revogação exclusivamente locais, sem novas aprovações por job após ativação.
+- Testes da política de saída, configuração, revogação, limpeza e integração Docker. Skill e documentação atualizadas.
+
 ## 0.5.0
 
 - Nome público e skill padronizados como Meu MCP. Identificadores técnicos legados preservados para compatibilidade.
