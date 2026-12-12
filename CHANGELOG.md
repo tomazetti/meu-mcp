@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.7.0
+
+- Imagem de desenvolvimento baseada em Debian 13 com PostgreSQL 17, psql, initdb, pg_ctl, libpq-dev, curl e unzip. UID/GID configuráveis durante o build para execução não root e compatibilidade de arquivos no Mac.
+- Modo HTTPS público opcional com autorização local única, sem cadastro individual de destinos DNS públicos. Preserva listas anteriores, bloqueio de redes privadas e isolamento do host.
+- Teste real de inicialização do PostgreSQL, consulta SQL, usuário não root e conexão a destino HTTPS fora da lista inicial.
+
 ## 0.6.0
 
 - Perfil Docker online opcional com proxy CONNECT para destinos públicos localmente aprovados, rede interna isolada e sem novos acessos ao host.

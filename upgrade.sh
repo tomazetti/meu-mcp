@@ -1,5 +1,5 @@
 #!/bin/sh
-# Upgrade from 0.3.0 through 0.5.0; preserve the private queue and configuration.
+# Upgrade from 0.3.0 through 0.6.0; preserve the private queue and configuration.
 set -eu
 umask 077
 SOURCE=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
@@ -13,7 +13,7 @@ command -v brew >/dev/null
 cd "$SOURCE"
 "$PY" -m unittest discover -s tests -v
 "$PY" ctl.py validate-config
-BACKUP=$(mktemp -d "$HOME/meu-mcp-code-backup-060.XXXXXX")
+BACKUP=$(mktemp -d "$HOME/meu-mcp-code-backup-070.XXXXXX")
 FILES='core.py worker.py host_worker.py native.py native_dev.py egress_proxy.py server.py ctl.py smoke_mcp.py install.sh README.md requirements.txt mcp-stdio tunnel.sh upgrade.sh Dockerfile.development .dockerignore'
 for f in $FILES; do
     [ -f "$SOURCE/$f" ] || { echo "Missing release file $f"; exit 1; }
@@ -86,4 +86,4 @@ brew services start openai/tools/tunnel-client
 "$PY" ctl.py status
 complete=1
 printf '\nUpdated. Previous source: %s\n' "$BACKUP"
-printf 'Existing authorizations and pending jobs are unchanged. Online development requires a separate explicit local opt-in.\n'
+printf 'Existing authorizations and pending jobs are unchanged. Online development requires a separate explicit local opt-in; existing network policy is preserved.\n'

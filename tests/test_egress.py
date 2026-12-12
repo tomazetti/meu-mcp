@@ -59,6 +59,23 @@ class EgressTest(unittest.TestCase):
         self.assertEqual(job['state'],'queued')
         row=core.claim()
         core.verify_docker(row['project'],row['recipe'],json.loads(row['spec']))
+    def test_public_https_requires_explicit_opt_in(self):
+        self.enable()
+        self.assertEqual(core.list_projects()['general']['development-online']['egress_policy'],'allowlist')
+        old=self.spec()
+        ctl.enable_online(True,True,public_https=True)
+        online=core.list_projects()['general']['development-online']
+        self.assertEqual(online['egress_policy'],'public_https')
+        self.assertEqual(online['egress_hosts'],['*'])
+        self.assertEqual(self.spec()['egress_hosts'],['*'])
+        with self.assertRaises(ValueError):
+            core.verify_docker('general','development-online',old)
+        with self.assertRaises(ValueError):
+            ctl.enable_online(True,True,hosts=['github.com'],public_https=True)
+        with self.assertRaises(ValueError):
+            ctl.enable_online(True,True,hosts=['*'])
+        ctl.disable_online()
+        with self.assertRaises(ValueError): self.spec()
     def test_revoke_and_reenable(self):
         self.enable(); spec=self.spec(); ctl.disable_online()
         with self.assertRaises(ValueError): core.verify_docker('general','development-online',spec)
@@ -113,6 +130,13 @@ class ProxyPolicyTest(unittest.TestCase):
         for host in ('localhost','host.docker.internal','127.0.0.1','10.0.0.1','*.github.com','https://github.com','github.com:443'):
             with self.subTest(host=host),self.assertRaises(ValueError):
                 egress_proxy.validate_hosts([host])
+    def test_public_policy(self):
+        egress_proxy.validate_policy(['*'])
+        self.assertTrue(egress_proxy.allowed_host('www.python.org',frozenset(['*'])))
+        self.assertFalse(egress_proxy.allowed_host('www.python.org',frozenset(['github.com'])))
+        for host in ('localhost','host.docker.internal','127.0.0.1','10.1.2.3','foo.local','bad..com'):
+            self.assertFalse(egress_proxy.allowed_host(host,frozenset(['*'])))
+        with self.assertRaises(ValueError): egress_proxy.validate_policy(['*','github.com'])
     def test_public_ip(self):
         self.assertTrue(egress_proxy.public_ip('8.8.8.8'))
         for ip in ('127.0.0.1','10.0.0.1','169.254.169.254','192.168.1.1','172.16.0.1','100.64.0.1','224.0.0.1','0.0.0.0'):

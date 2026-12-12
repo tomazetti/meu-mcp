@@ -9,7 +9,7 @@ description: Utilizar o Meu MCP como executor complementar de desenvolvimento no
 
 1. Preferir ferramentas diretas e conectores oficiais quando suficientes. Acionar Meu MCP quando a execução local for necessária.
 2. Descobrir as ferramentas pelo catálogo real do cliente, inclusive quando a integração ainda aparece como MCP Local. Consultar `system_status`, `list_projects` e `list_workspaces`. Confirmar versão, worker, Docker e capacidades autorizadas.
-3. Para scripts, testes e compilações offline, usar `general/development` se `allow_ad_hoc: true` e `approval_required: false`. Para downloads e instalações de dependências públicas, usar `general/development-online` somente quando `list_projects` confirmar `network: https_proxy`, `approval_required: false` e o destino estiver em `egress_hosts`. Para ferramentas macOS e CI incompatível com Docker, verificar `development_commands_enabled: true` em `native-development` e a presença de `submit_development_command`. Não exigir cadastro por projeto.
+3. Para scripts, testes e compilações offline, usar `general/development` se `allow_ad_hoc: true` e `approval_required: false`. Para downloads e instalações de dependências públicas, usar `general/development-online` somente quando `list_projects` confirmar `network: https_proxy`, `approval_required: false` e a política permitir o destino: em `allowlist`, confirmar o nome em `egress_hosts`; em `public_https` (0.7.0+), nomes DNS públicos com resolução IPv4 pública e HTTPS são autorizados sem cadastro individual. Não presumir ativação pela versão. Para ferramentas macOS e CI incompatível com Docker, verificar `development_commands_enabled: true` em `native-development` e a presença de `submit_development_command`. Não exigir cadastro por projeto.
 4. Executar somente operações cobertas pela autorização do usuário e pela política local. Não pedir aprovação adicional para tarefas rotineiras já autorizadas. Utilizar a capacidade de menor privilégio suficiente.
 5. Verificar o ID, estado terminal, código de saída e logs. Registrar resultados e impedimentos comprovados.
 
@@ -21,7 +21,11 @@ O perfil `development` permanece offline. Ambos os perfis Docker usam o mesmo wo
 
 ## Docker com HTTPS (v0.6.0)
 
-Usar `general/development-online` somente se habilitado localmente e a tarefa exigir rede. Usar Git por HTTPS, pip e npm para dependências públicas e destinos exatos retornados em `egress_hosts`. Instalar dependências em subpastas ou ambientes virtuais de `/workspace` para persistência. Não usar sudo nem instalar no sistema raiz. Não transmitir dados sensíveis, credenciais ou arquivos privados; os dois perfis compartilham `/workspace` e o proxy CONNECT não controla o conteúdo enviado. Se o destino não estiver autorizado ou a conexão falhar, não contornar a lista, DNS, proxy ou isolamento. Usar conectores oficiais quando adequados e comunicar a limitação. A ativação/revogação da rede é exclusivamente local e não deve ser feita por jobs.
+Usar `general/development-online` somente se habilitado localmente e a tarefa exigir rede. Usar Git por HTTPS, pip e npm para dependências públicas e destinos conforme a política efetiva retornada em `list_projects`. Quando `egress_policy: public_https`, não exigir cadastro individual de destinos públicos. Acesso direto ao host, redes privadas, HTTP sem TLS e outras portas continuam fora da política. Instalar dependências em subpastas ou ambientes virtuais de `/workspace` para persistência. Não usar sudo nem instalar no sistema raiz. Não transmitir dados sensíveis, credenciais ou arquivos privados; os dois perfis compartilham `/workspace` e o proxy CONNECT não controla o conteúdo enviado. Se o destino não estiver autorizado ou a conexão falhar, não contornar a lista, DNS, proxy ou isolamento. Usar conectores oficiais quando adequados e comunicar a limitação. A ativação/revogação da rede é exclusivamente local e não deve ser feita por jobs.
+
+## PostgreSQL no Docker (v0.7.0)
+
+Confirmar `psql --version`, `initdb --version` e identidade não root. Usar PostgreSQL 17 dentro de um único job de CI, com diretório de dados e socket graváveis e `pg_ctl` para iniciar e parar. Não pressupor que o processo de banco continue rodando entre jobs. Nunca usar dados reais de produção para smoke tests.
 
 ## Desenvolvimento nativo (v0.5.0)
 
