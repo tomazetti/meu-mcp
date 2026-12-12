@@ -9,6 +9,7 @@ import tempfile
 import time
 import core
 import native
+import native_dev
 
 
 def kill_group(proc):
@@ -32,6 +33,11 @@ def execute(row,docker_ready,stopping):
         # is hygiene only; a native process still has the macOS account's access.
         with tempfile.TemporaryDirectory(prefix='native-',dir=core.home()) as temp:
             env={'HOME':temp,'TMPDIR':temp,'PATH':'/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin','LANG':'en_US.UTF-8','GIT_TERMINAL_PROMPT':'0'}
+            if 'development_activation' in r:
+                home=native_dev.runtime_home(r)
+                prefix=home/'.local'
+                env.update(HOME=str(home),PYTHONUSERBASE=str(prefix),NPM_CONFIG_PREFIX=str(prefix),
+                           DOCKER_CONFIG=str(home/'.docker'),PATH=env['PATH']+':'+str(prefix/'bin'))
             proc=subprocess.Popen(r['argv'],cwd=cwd,env=env,shell=False,start_new_session=True,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
             start=beat=time.monotonic()
             with selectors.DefaultSelector() as sel:

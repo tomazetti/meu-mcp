@@ -275,7 +275,7 @@ def system_status():
         row=c.execute("SELECT value FROM meta WHERE key='heartbeat'").fetchone()
         hb=json.loads(row[0]) if row else None
         counts={r[0]:r[1] for r in c.execute('SELECT state,count(*) FROM jobs GROUP BY state')}
-        return {'version':'0.4.0','worker_online':bool(hb and time.time()-hb['at']<45),'docker_ready':bool(hb and time.time()-hb['at']<45 and hb['docker_ready']),'last_heartbeat':hb['at'] if hb else None,'jobs':counts,'execution_mode':'isolated Docker commands, optional persistent general workspace, scoped files, locally authorized native jobs'}
+        return {'version':'0.5.0','worker_online':bool(hb and time.time()-hb['at']<45),'docker_ready':bool(hb and time.time()-hb['at']<45 and hb['docker_ready']),'last_heartbeat':hb['at'] if hb else None,'jobs':counts,'execution_mode':'isolated Docker, scoped files, approved native jobs, optional dedicated native development'}
 
 
 def prune(days):
