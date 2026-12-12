@@ -1,6 +1,21 @@
-# Optional locally reviewed image build. Jobs themselves remain offline.
-FROM python:3.12-slim
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates git build-essential nodejs npm \
-    && rm -rf /var/lib/apt/lists/*
+# Reviewed development image; match the non-root worker UID/GID at build time.
+FROM python:3.12-slim-trixie
+ARG DEV_UID=1000
+ARG DEV_GID=1000
+RUN test "$DEV_UID" -gt 0 && test "$DEV_GID" -gt 0 \
+    && (getent group "$DEV_GID" >/dev/null || groupadd --gid "$DEV_GID" mcpdev) \
+    && (getent passwd "$DEV_UID" >/dev/null || useradd --uid "$DEV_UID" --gid "$DEV_GID" --no-create-home --home-dir /tmp --shell /bin/sh mcpdev) \
+    && apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+       ca-certificates git build-essential nodejs npm curl unzip pkg-config \
+       libpq-dev postgresql-17 postgresql-client-17 \
+    && if [ -d /etc/postgresql/17/main ]; then pg_dropcluster --stop 17 main; fi \
+    && for tool in initdb pg_ctl postgres pg_isready pg_dump pg_restore createdb dropdb; do \
+         ln -sf "/usr/lib/postgresql/17/bin/$tool" "/usr/local/bin/$tool"; \
+       done \
+    && rm -rf /var/lib/apt/lists/* \
+    && getent passwd "$DEV_UID" >/dev/null \
+    && psql --version \
+    && initdb --version
+ENV PGHOST=/tmp
 WORKDIR /workspace

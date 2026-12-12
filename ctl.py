@@ -87,7 +87,7 @@ def init_general(image=None, confirmed=False):
     return {'enabled':True,'project':'general','template':'development','workspace':'general','container_path':'/workspace','approval_required':False,'network':False,'host_directory':str(root)}
 
 
-def enable_online(private_confirmed=False,shared_confirmed=False,hosts=None):
+def enable_online(private_confirmed=False,shared_confirmed=False,hosts=None,public_https=False):
     if not private_confirmed or not shared_confirmed:
         raise SystemExit('Confirm exclusive plugin access and that the shared workspace contains no secrets or sensitive data.')
     if os.getuid()==0:
@@ -95,12 +95,17 @@ def enable_online(private_confirmed=False,shared_confirmed=False,hosts=None):
     cfg=core.config()
     core.general_root()
     base=core.recipe('general','development')
-    if hosts is None:
-        hosts=list(egress_proxy.DEFAULT_HOSTS)
-    egress_proxy.validate_hosts(hosts)
+    if public_https:
+        if hosts is not None:
+            raise ValueError('Public HTTPS and an explicit hostname list are mutually exclusive')
+        hosts=['*']
+    else:
+        if hosts is None:
+            hosts=list(egress_proxy.DEFAULT_HOSTS)
+        egress_proxy.validate_hosts(hosts)
     # Scope the only network-enabled template to the same approved image and workspace.
     cfg['projects']['general']['development-online']={**base,
-        'description':'General development, shared /workspace, allowlisted HTTPS CONNECT',
+        'description':'General development, shared /workspace, public HTTPS CONNECT' if public_https else 'General development, shared /workspace, allowlisted HTTPS CONNECT',
         'egress_hosts':hosts,'egress_generation':uuid.uuid4().hex}
     target=core.home()/'projects.json'
     old=json.loads(target.read_text())
@@ -126,7 +131,10 @@ def verify_online():
     targets={'pypi.org':'https://pypi.org/simple/pip/',
              'registry.npmjs.org':'https://registry.npmjs.org/-/ping',
              'github.com':'https://github.com/'}
-    urls=[url for host,url in targets.items() if host in base['egress_hosts']]
+    if base['egress_hosts']==['*']:
+        urls=list(targets.values())+['https://www.python.org/']
+    else:
+        urls=[url for host,url in targets.items() if host in base['egress_hosts']]
     if not urls:
         raise ValueError('Verification requires at least one of pypi.org, registry.npmjs.org or github.com')
     code=('import urllib.request, urllib.error; urls='+repr(urls)+'\n'
@@ -272,7 +280,9 @@ def main():
     s=sub.add_parser('enable-online')
     s.add_argument('--confirm-private-plugin',action='store_true')
     s.add_argument('--confirm-shared-workspace',action='store_true')
-    s.add_argument('--allow-host',action='append')
+    modes=s.add_mutually_exclusive_group()
+    modes.add_argument('--allow-host',action='append')
+    modes.add_argument('--public-https',action='store_true')
     sub.add_parser('disable-online')
     sub.add_parser('verify-online')
     s=sub.add_parser('init-native-development')
@@ -291,7 +301,7 @@ def main():
     elif a.cmd=='init-native-demo': native.init_demo(); out=native.list_workspaces()
     elif a.cmd=='init-general': out=init_general(a.image,a.confirm_private_plugin)
     elif a.cmd=='verify-general': out=verify_general()
-    elif a.cmd=='enable-online': out=enable_online(a.confirm_private_plugin,a.confirm_shared_workspace,a.allow_host)
+    elif a.cmd=='enable-online': out=enable_online(a.confirm_private_plugin,a.confirm_shared_workspace,a.allow_host,a.public_https)
     elif a.cmd=='disable-online': out=disable_online()
     elif a.cmd=='verify-online': out=verify_online()
     elif a.cmd=='init-native-development': out=init_native_development(a.confirm_private_plugin,a.confirm_dedicated_account)

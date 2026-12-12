@@ -1,4 +1,4 @@
-"""Bounded HTTPS CONNECT proxy for approved public IPv4 endpoints."""
+"""HTTPS CONNECT proxy with locally approved allowlist or public DNS policy."""
 import ipaddress
 import re
 import select
@@ -24,6 +24,17 @@ def validate_hosts(hosts):
         raise ValueError('Use exact public DNS names, not IPs, wildcards, local names or URLs')
     if len(set(hosts))!=len(hosts):
         raise ValueError('Duplicate egress host')
+
+
+def validate_policy(hosts):
+    # The wildcard is valid only as a standalone, explicitly configured policy.
+    if hosts == ['*']:
+        return
+    validate_hosts(hosts)
+
+
+def allowed_host(host, allowed):
+    return bool(HOST.fullmatch(host)) and not host.endswith(FORBIDDEN_SUFFIXES) and ('*' in allowed or host in allowed)
 
 
 def public_ip(address):
@@ -65,7 +76,7 @@ class ProxyHandler(socketserver.StreamRequestHandler):
                 if header==b'\r\n':
                     break
             host=m[1].decode('ascii').lower()
-            if host not in self.server.allowed:
+            if not allowed_host(host,self.server.allowed):
                 self.reply('403 Forbidden')
                 return
             try:
@@ -110,7 +121,7 @@ class ProxyServer(socketserver.ThreadingTCPServer):
     daemon_threads=True
 
     def __init__(self,address,hosts):
-        validate_hosts(hosts)
+        validate_policy(hosts)
         self.allowed=frozenset(hosts)
         self.slots=threading.BoundedSemaphore(12)
         super().__init__(address,ProxyHandler)

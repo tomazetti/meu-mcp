@@ -80,7 +80,7 @@ class GeneralTest(unittest.TestCase):
         # A native approval is not silently upgraded to queued.
         j=core.enqueue('local-demo','ad-hoc',{'kind':'native','approval_required':True})
         self.submit(); self.assertEqual(core.status(j['id'])['state'],'pending_approval')
-        self.assertEqual(core.system_status()['version'],'0.6.0')
+        self.assertEqual(core.system_status()['version'],'0.7.0')
 
 
 class AgentTest(unittest.TestCase):

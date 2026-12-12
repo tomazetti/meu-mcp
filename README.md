@@ -6,7 +6,7 @@
 
 Executor pessoal auto-hospedado para conectar o ChatGPT e clientes MCP compatíveis ao seu Mac, com execução automática em Docker, perfil nativo de desenvolvimento opcional, arquivos persistentes e fila de tarefas.
 
-![Versão](https://img.shields.io/badge/vers%C3%A3o-0.6.0-2563eb)
+![Versão](https://img.shields.io/badge/vers%C3%A3o-0.7.0-2563eb)
 ![Python](https://img.shields.io/badge/Python-3.12-3776ab)
 ![Plataforma](https://img.shields.io/badge/plataforma-macOS-black)
 ![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-16a34a)
@@ -100,9 +100,9 @@ O resultado esperado é `passed: true` e o marcador `MCP_LOCAL_GENERAL_PERSISTEN
 
 Utilize somente cópias de trabalho autorizadas, revisadas e com backup. Não coloque chaves, tokens, dados pessoais nem a configuração privada do executor nessa pasta.
 
-## Acesso HTTPS opcional no Docker (0.6.0)
+## Acesso HTTPS opcional no Docker (0.6.0 ou posterior)
 
-Habilite localmente a saída HTTPS para GitHub, PyPI, npm e Node.js, usando a mesma imagem e o mesmo diretório `/workspace`. O template offline permanece disponível. Requer Docker Engine 28 ou superior. Consulte [acesso externo e limites](docs/development.md#acesso-https-opcional) antes de ativar. O workspace compartilhado deve conter somente dados autorizados, sem segredos.
+Habilite localmente a saída HTTPS para destinos públicos. A partir da versão 0.7.0, a opção local `--public-https` autoriza todos os nomes DNS públicos resolvidos para IPv4 público, sem cadastro individual. O modo de lista exata continua disponível. Ambos usam a mesma imagem e o mesmo diretório `/workspace`. O template offline permanece disponível. Requer Docker Engine 28 ou superior. Consulte [acesso externo e limites](docs/development.md#acesso-https-opcional) antes de ativar. O workspace compartilhado deve conter somente dados autorizados, sem segredos.
 
 ## Perfil nativo de desenvolvimento (opcional)
 
@@ -126,10 +126,10 @@ A ferramenta `submit_docker_command` aceita comandos personalizados em templates
 | Receitas nativas | Conforme configuração local |
 | Comandos nativos avulsos (`submit_terminal_job`) | Aprovação explícita por job no Mac |
 | Desenvolvimento nativo (`submit_development_command`) | Automático somente no perfil dedicado, ativado localmente |
-| Rede externa | HTTPS CONNECT para endpoints públicos autorizados no template `general/development-online`; demais templates offline |
+| Rede externa | HTTPS CONNECT para endpoints públicos segundo a política local (lista ou HTTPS público) no template `general/development-online`; demais templates offline |
 | Socket Docker, montagens arbitrárias e credenciais do host | Indisponíveis nos jobs Docker |
 
-A imagem padrão oferece Python. Há um Dockerfile opcional para preparar previamente uma imagem com Git, Node.js, npm e ferramentas de compilação. Jobs offline não baixam dependências nem clonam repositórios remotos. O perfil online opcional pode baixar dependências públicas para `/workspace`. Consulte o [guia de desenvolvimento](docs/development.md).
+A imagem padrão oferece Python. Há um Dockerfile opcional para preparar previamente uma imagem com Git, Node.js, npm, ferramentas de compilação, PostgreSQL 17 e psql. A imagem de desenvolvimento 0.7.0 aceita DEV_UID e DEV_GID para mapear a identidade não root do operador. Jobs offline não baixam dependências nem clonam repositórios remotos. O perfil online opcional pode baixar dependências públicas para `/workspace`. Consulte o [guia de desenvolvimento](docs/development.md).
 
 ## Validação e limitações
 

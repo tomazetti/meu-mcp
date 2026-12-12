@@ -58,7 +58,7 @@ def config():
             if 'egress_hosts' in r or 'egress_generation' in r or online:
                 if not online or r.get('persistent_workspace')!='general' or 'egress_hosts' not in r:
                     raise ValueError('Egress is restricted to general/development-online')
-                egress_proxy.validate_hosts(r['egress_hosts'])
+                egress_proxy.validate_policy(r['egress_hosts'])
                 if not isinstance(r.get('egress_generation'),str) or not ID.fullmatch(r['egress_generation']):
                     raise ValueError('Missing local egress authorization generation')
                 offline=jobs.get('development',{})
@@ -131,7 +131,7 @@ def recipe(project, name):
 
 
 def list_projects():
-    return {p:{n:({k:r[k] for k in ('description','timeout','approval_required')} | {'allow_ad_hoc':r.get('allow_ad_hoc',False)} | ({'persistent_workspace':'general','network':'https_proxy' if r.get('egress_hosts') else False} if r.get('persistent_workspace') else {}) | ({'egress_hosts':r['egress_hosts']} if r.get('egress_hosts') else {})) for n,r in jobs.items()} for p,jobs in config()['projects'].items()}
+    return {p:{n:({k:r[k] for k in ('description','timeout','approval_required')} | {'allow_ad_hoc':r.get('allow_ad_hoc',False)} | ({'persistent_workspace':'general','network':'https_proxy' if r.get('egress_hosts') else False} if r.get('persistent_workspace') else {}) | ({'egress_hosts':r['egress_hosts'],'egress_policy':'public_https' if r['egress_hosts']==['*'] else 'allowlist'} if r.get('egress_hosts') else {})) for n,r in jobs.items()} for p,jobs in config()['projects'].items()}
 
 
 def general_root():
@@ -289,7 +289,7 @@ def system_status():
         row=c.execute("SELECT value FROM meta WHERE key='heartbeat'").fetchone()
         hb=json.loads(row[0]) if row else None
         counts={r[0]:r[1] for r in c.execute('SELECT state,count(*) FROM jobs GROUP BY state')}
-        return {'version':'0.6.0','worker_online':bool(hb and time.time()-hb['at']<45),'docker_ready':bool(hb and time.time()-hb['at']<45 and hb['docker_ready']),'last_heartbeat':hb['at'] if hb else None,'jobs':counts,'execution_mode':'isolated Docker, optional HTTPS egress proxy, scoped files, approved native jobs, optional dedicated native development'}
+        return {'version':'0.7.0','worker_online':bool(hb and time.time()-hb['at']<45),'docker_ready':bool(hb and time.time()-hb['at']<45 and hb['docker_ready']),'last_heartbeat':hb['at'] if hb else None,'jobs':counts,'execution_mode':'isolated Docker, optional HTTPS egress proxy, scoped files, approved native jobs, optional dedicated native development'}
 
 
 def prune(days):
