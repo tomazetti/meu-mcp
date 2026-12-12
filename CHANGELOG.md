@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 0.5.0
+
+- Nome público e skill padronizados como Meu MCP. Identificadores técnicos legados preservados para compatibilidade.
+- Novo perfil nativo automático, exclusivo de conta macOS padrão dedicada e ativado localmente. Aprovações anteriores preservadas.
+- Diretório de trabalho e ambiente de dependências persistentes no perfil nativo, sem herdar variáveis de credenciais.
+- CLI local de ativação, verificação e revogação, novo contrato MCP e testes de autorização.
+
 ## 0.4.0 — 12/12/2026
 
 Primeira versão pública do Meu MCP, anteriormente denominado MCP Local.

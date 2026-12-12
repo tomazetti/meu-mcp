@@ -8,7 +8,8 @@
 | `core.py` | Fila persistente e validação de políticas |
 | `worker.py` | Execução dos jobs Docker |
 | `native.py` | Operações de arquivos e política nativa |
-| `host_worker.py` | Execução de comandos nativos aprovados |
+| `host_worker.py` | Execução de comandos nativos autorizados |
+| `native_dev.py` | Perfil nativo automático opt-in em conta dedicada |
 | `ctl.py` | CLI do operador local |
 | `mcp-stdio` | Inicialização do servidor stdio com ambiente limpo |
 
@@ -36,7 +37,7 @@ docker build -f Dockerfile.development -t meu-mcp-development:0.4.0 .
 .venv/bin/python ctl.py verify-general
 ```
 
-Coloque somente cópias de trabalho autorizadas em `~/MCP-Local-Work`. Dependências exigidas por jobs offline devem estar na imagem ou no workspace aprovado. Não execute automaticamente no host código produzido por jobs não confiáveis. Para tarefas que exijam rede, APIs específicas do macOS ou outros diretórios, utilize uma integração autorizada adequada, sem desabilitar o isolamento.
+Coloque somente cópias de trabalho autorizadas em `~/MCP-Local-Work`. Dependências exigidas por jobs offline devem estar na imagem ou no workspace aprovado. Não execute automaticamente no host código produzido por jobs não confiáveis. Para tarefas que exijam rede ou APIs específicas do macOS, utilize o [perfil nativo dedicado](native-development.md) quando habilitado ou outra integração autorizada, sem desabilitar o isolamento do Docker.
 
 ## Operação local
 
@@ -58,6 +59,9 @@ brew services info openai/tools/tunnel-client
 | `cancel ID` | Cancelar job |
 | `prune --days 30` | Remover registros finalizados antigos |
 | `approve ID` | Revisar e aprovar um comando nativo específico |
+| `init-native-development` | Ativar localmente o perfil da conta dedicada |
+| `verify-native-development` | Verificar execução automática nativa |
+| `revoke-native-development` | Revogar a autorização do perfil dedicado |
 
 A aprovação exibe o executável e os argumentos e exige confirmação do ID. Nunca aprove sem compreender o efeito. Para jobs nativos com limpeza interrompida, verifique os processos localmente antes de usar `ack-native-cleanup ID`.
 

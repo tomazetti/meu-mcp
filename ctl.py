@@ -13,6 +13,7 @@ import uuid
 import core
 import worker
 import native
+import native_dev
 
 ROOT=Path(__file__).resolve().parent
 
@@ -83,6 +84,64 @@ def init_general(image=None, confirmed=False):
     return {'enabled':True,'project':'general','template':'development','workspace':'general','container_path':'/workspace','approval_required':False,'network':False,'host_directory':str(root)}
 
 
+def init_native_development(private_confirmed=False,dedicated_confirmed=False):
+    if not private_confirmed or not dedicated_confirmed:
+        raise SystemExit('Confirm exclusive plugin access and a separate standard meumcp account with no sudo access, personal data or credentials.')
+    uid=native_dev.require_development_account()
+    marker=native_dev.profile_path()
+    if marker.exists() or marker.is_symlink():
+        native_dev.profile()
+        return {'enabled':True,'workspace':native_dev.WORKSPACE,'approval_required':False}
+    cfg=native.config()
+    expected=native_dev.expected_workspace()
+    existing=cfg['workspaces'].get(native_dev.WORKSPACE)
+    if existing is not None and existing!=expected: raise ValueError('Existing development workspace conflicts')
+    root=native_dev.root()
+    if root.exists() or root.is_symlink():
+        native_dev.private_directory(root)
+        if existing is None and any(root.iterdir()):
+            raise ValueError('Use an empty dedicated workspace for first activation')
+    else: root.mkdir(mode=0o700)
+    runtime=root/'.runtime-home'
+    if not runtime.exists() and not runtime.is_symlink(): runtime.mkdir(mode=0o700)
+    native_dev.private_directory(runtime)
+    target=core.home()/'native.json'
+    old=target.read_bytes() if target.exists() else None
+    cfg['workspaces'][native_dev.WORKSPACE]=expected
+    try:
+        atomic_private_json(target,cfg)
+        native.config()
+        atomic_private_json(marker,{'account':native_dev.ACCOUNT,'uid':uid,'activation':uuid.uuid4().hex})
+        native_dev.profile()
+    except BaseException:
+        marker.unlink(missing_ok=True)
+        if old is None: target.unlink(missing_ok=True)
+        else: atomic_private_json(target,json.loads(old))
+        raise
+    return {'enabled':True,'workspace':native_dev.WORKSPACE,'approval_required':False}
+
+
+def revoke_native_development():
+    native_dev.profile_path().unlink(missing_ok=True)
+    return {'enabled':False,'notice':'Queued automatic jobs will fail revalidation. Cancel and inspect any running jobs separately.'}
+
+
+def verify_native_development():
+    job=core.enqueue(native_dev.WORKSPACE,'development',native_dev.spec(['/bin/echo','MEU_MCP_NATIVE_OK'],timeout=30))
+    deadline=time.monotonic()+60
+    while time.monotonic()<deadline:
+        result=core.status(job['id'])
+        if result['state'] in core.FINAL:
+            logs=core.logs(job['id'])
+            if result['state']!='succeeded' or result['exit_code']!=0 or 'MEU_MCP_NATIVE_OK' not in logs['text']:
+                raise RuntimeError('Native development smoke failed: '+job['id'])
+            return {'passed':True,'job_id':job['id'],'marker':'MEU_MCP_NATIVE_OK'}
+        if result['state'] in ('pending_approval','cleanup_pending'):
+            raise RuntimeError('Unexpected state for job '+job['id'])
+        time.sleep(.5)
+    raise RuntimeError('Native development smoke not finished; inspect job '+job['id'])
+
+
 def verify_general():
     root=core.general_root()
     token='mcp-general-smoke-'+uuid.uuid4().hex+'.txt'
@@ -145,6 +204,11 @@ def main():
     for n in ('init-demo','init-native-demo','status','projects','workspaces','jobs','audit','validate-config'): sub.add_parser(n)
     s=sub.add_parser('init-general'); s.add_argument('--image'); s.add_argument('--confirm-private-plugin',action='store_true')
     sub.add_parser('verify-general')
+    s=sub.add_parser('init-native-development')
+    s.add_argument('--confirm-private-plugin',action='store_true')
+    s.add_argument('--confirm-dedicated-account',action='store_true')
+    sub.add_parser('revoke-native-development')
+    sub.add_parser('verify-native-development')
     s=sub.add_parser('enable-docker-commands'); s.add_argument('project'); s.add_argument('recipe')
     s=sub.add_parser('submit'); s.add_argument('project'); s.add_argument('recipe')
     for n in ('approve','cancel','show','logs','inspect','ack-native-cleanup'):
@@ -156,11 +220,15 @@ def main():
     elif a.cmd=='init-native-demo': native.init_demo(); out=native.list_workspaces()
     elif a.cmd=='init-general': out=init_general(a.image,a.confirm_private_plugin)
     elif a.cmd=='verify-general': out=verify_general()
+    elif a.cmd=='init-native-development': out=init_native_development(a.confirm_private_plugin,a.confirm_dedicated_account)
+    elif a.cmd=='revoke-native-development': out=revoke_native_development()
+    elif a.cmd=='verify-native-development': out=verify_native_development()
     elif a.cmd=='workspaces': out=native.list_workspaces()
     elif a.cmd=='status': out=core.system_status()
     elif a.cmd=='projects': out=core.list_projects()
     elif a.cmd=='validate-config':
         cfg=core.config(); native.config()
+        if native_dev.profile_path().exists() or native_dev.profile_path().is_symlink(): native_dev.profile()
         if cfg['projects'].get('general',{}).get('development',{}).get('persistent_workspace'): core.general_root()
         out={'valid':True}
     elif a.cmd=='enable-docker-commands':

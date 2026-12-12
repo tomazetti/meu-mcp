@@ -1,5 +1,5 @@
 #!/bin/sh
-# Upgrade from 0.3.0; preserve the private queue and configuration.
+# Upgrade from 0.3.0 or 0.4.0; preserve the private queue and configuration.
 set -eu
 umask 077
 SOURCE=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
@@ -13,8 +13,8 @@ command -v brew >/dev/null
 cd "$SOURCE"
 "$PY" -m unittest discover -s tests -v
 "$PY" ctl.py validate-config
-BACKUP=$(mktemp -d "$HOME/mcp-local-code-backup-040.XXXXXX")
-FILES='core.py worker.py host_worker.py native.py server.py ctl.py smoke_mcp.py install.sh README.md requirements.txt mcp-stdio tunnel.sh upgrade.sh Dockerfile.development .dockerignore'
+BACKUP=$(mktemp -d "$HOME/meu-mcp-code-backup-050.XXXXXX")
+FILES='core.py worker.py host_worker.py native.py native_dev.py server.py ctl.py smoke_mcp.py install.sh README.md requirements.txt mcp-stdio tunnel.sh upgrade.sh Dockerfile.development .dockerignore'
 for f in $FILES; do
     [ -f "$SOURCE/$f" ] || { echo "Missing release file $f"; exit 1; }
     if [ -f "$TARGET/$f" ]; then cp -p "$TARGET/$f" "$BACKUP/$f"; fi
@@ -86,4 +86,4 @@ brew services start openai/tools/tunnel-client
 "$PY" ctl.py status
 complete=1
 printf '\nUpdated. Previous source: %s\n' "$BACKUP"
-printf 'General workspace is an explicit one-time local opt-in. Existing jobs and native approvals are unchanged.\n'
+printf 'Existing authorizations and pending jobs are unchanged. Native development is a separate local opt-in in a dedicated standard account.\n'

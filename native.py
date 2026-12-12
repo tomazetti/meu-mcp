@@ -67,7 +67,12 @@ def workspace(name):
 
 
 def list_workspaces():
-    return {n:{'write':w['write'],'terminal_requires_approval':w['terminal'], 'recipes':{k:{x:r[x] for x in ('description','timeout','approval_required')} for k,r in w['recipes'].items()}} for n,w in config()['workspaces'].items()}
+    import native_dev
+    return {n:{'write':w['write'],'terminal_enabled':w['terminal'],
+               'terminal_requires_approval':w['terminal'],
+               'development_commands_enabled':n==native_dev.WORKSPACE and native_dev.enabled(),
+               'recipes':{k:{x:r[x] for x in ('description','timeout','approval_required')} for k,r in w['recipes'].items()}}
+            for n,w in config()['workspaces'].items()}
 
 
 def parts(path, directory=False):
@@ -210,7 +215,12 @@ def spec(name, recipe=None, argv=None, cwd='', timeout=300):
 
 
 def verify(name,r):
-    current=spec(name,r['recipe'],r['argv'],r['cwd'],r['timeout'])
+    if 'development_activation' in r:
+        import native_dev
+        if name!=native_dev.WORKSPACE: raise ValueError('Invalid development workspace')
+        current=native_dev.spec(r['argv'],r['cwd'],r['timeout'])
+    else:
+        current=spec(name,r['recipe'],r['argv'],r['cwd'],r['timeout'])
     if current!=r: raise ValueError('Native permission or recipe changed; resubmit')
     with directory(workspace(name),parts(r['cwd'],True)): pass
     return str(Path(r['root']).joinpath(*parts(r['cwd'],True)))
