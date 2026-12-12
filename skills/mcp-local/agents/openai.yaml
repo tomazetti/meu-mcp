@@ -1,3 +1,0 @@
-interface:
-  display_name: "Meu MCP"
-  short_description: "Executar tarefas locais no ambiente Docker persistente e autorizado."

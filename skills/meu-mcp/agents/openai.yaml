@@ -1,0 +1,3 @@
+interface:
+  display_name: "Meu MCP"
+  short_description: "Executar tarefas locais autorizadas no Docker ou no perfil nativo dedicado."
