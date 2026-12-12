@@ -7,6 +7,7 @@ import re
 import sqlite3
 import time
 import uuid
+import egress_proxy
 
 NAME = re.compile(r'^[a-z][a-z0-9_-]{0,63}$')
 IMAGE = re.compile(r'^sha256:[a-f0-9]{64}$')
@@ -40,7 +41,7 @@ def config():
         if not NAME.fullmatch(project) or not isinstance(jobs, dict):
             raise ValueError('Invalid project')
         for name, r in jobs.items():
-            if not NAME.fullmatch(name) or not isinstance(r, dict) or (set(r)-{'allow_ad_hoc','persistent_workspace'}) != {'description','image','argv','timeout','approval_required','workdir'}:
+            if not NAME.fullmatch(name) or not isinstance(r, dict) or (set(r)-{'allow_ad_hoc','persistent_workspace','egress_hosts'}) != {'description','image','argv','timeout','approval_required','workdir'}:
                 raise ValueError('Invalid recipe')
             if not isinstance(r['image'], str) or not IMAGE.fullmatch(r['image']):
                 raise ValueError('Image must be an immutable local image ID')
@@ -53,9 +54,17 @@ def config():
                 raise ValueError('Invalid approval or description')
             if type(r.get('allow_ad_hoc',False)) is not bool or (r.get('allow_ad_hoc',False) and r['approval_required']):
                 raise ValueError('Ad hoc Docker jobs require an explicitly enabled automatic image template')
+            online=(project,name)==('general','development-online')
+            if 'egress_hosts' in r or online:
+                if not online or r.get('persistent_workspace')!='general' or 'egress_hosts' not in r:
+                    raise ValueError('Egress is restricted to general/development-online')
+                egress_proxy.validate_hosts(r['egress_hosts'])
+                offline=jobs.get('development',{})
+                if not isinstance(offline,dict) or offline.get('image')!=r['image'] or offline.get('persistent_workspace')!='general':
+                    raise ValueError('Online and offline templates must share the approved image and workspace')
             if 'persistent_workspace' in r:
-                if (project, name, r['persistent_workspace']) != ('general','development','general') or not r.get('allow_ad_hoc') or r['approval_required'] or r['workdir'] != '/workspace':
-                    raise ValueError('Persistent workspace is restricted to the locally enabled general/development template')
+                if project!='general' or name not in ('development','development-online') or r['persistent_workspace']!='general' or not r.get('allow_ad_hoc') or r['approval_required'] or r['workdir']!='/workspace':
+                    raise ValueError('Invalid persistent workspace or template')
             if not isinstance(r['workdir'], str) or not r['workdir'].startswith('/') or '..' in Path(r['workdir']).parts:
                 raise ValueError('Invalid container workdir')
     return raw
@@ -120,7 +129,7 @@ def recipe(project, name):
 
 
 def list_projects():
-    return {p:{n:({k:r[k] for k in ('description','timeout','approval_required')} | {'allow_ad_hoc':r.get('allow_ad_hoc',False)} | ({'persistent_workspace':'general','network':False} if r.get('persistent_workspace') else {})) for n,r in jobs.items()} for p,jobs in config()['projects'].items()}
+    return {p:{n:({k:r[k] for k in ('description','timeout','approval_required')} | {'allow_ad_hoc':r.get('allow_ad_hoc',False)} | ({'persistent_workspace':'general','network':'https_proxy' if r.get('egress_hosts') else False} if r.get('persistent_workspace') else {}) | ({'egress_hosts':r['egress_hosts']} if r.get('egress_hosts') else {})) for n,r in jobs.items()} for p,jobs in config()['projects'].items()}
 
 
 def general_root():
@@ -156,6 +165,8 @@ def docker_command_spec(project, template, argv, timeout):
     if base.get('persistent_workspace'):
         general_root()
         spec['persistent_workspace']='general'
+    if base.get('egress_hosts'):
+        spec['egress_hosts']=base['egress_hosts']
     return spec
 
 
@@ -275,7 +286,7 @@ def system_status():
         row=c.execute("SELECT value FROM meta WHERE key='heartbeat'").fetchone()
         hb=json.loads(row[0]) if row else None
         counts={r[0]:r[1] for r in c.execute('SELECT state,count(*) FROM jobs GROUP BY state')}
-        return {'version':'0.5.0','worker_online':bool(hb and time.time()-hb['at']<45),'docker_ready':bool(hb and time.time()-hb['at']<45 and hb['docker_ready']),'last_heartbeat':hb['at'] if hb else None,'jobs':counts,'execution_mode':'isolated Docker, scoped files, approved native jobs, optional dedicated native development'}
+        return {'version':'0.6.0','worker_online':bool(hb and time.time()-hb['at']<45),'docker_ready':bool(hb and time.time()-hb['at']<45 and hb['docker_ready']),'last_heartbeat':hb['at'] if hb else None,'jobs':counts,'execution_mode':'isolated Docker, optional HTTPS egress proxy, scoped files, approved native jobs, optional dedicated native development'}
 
 
 def prune(days):
