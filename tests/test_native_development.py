@@ -15,7 +15,7 @@ class UnrestrictedHostTest(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory()
         self.home=Path(self.temp.name).resolve()
-        self.env=patch.dict(os.environ,{'HOME':str(self.home),'MCP_LOCAL_HOME':str(self.home/'.state'),'CONTROL_PLANE_API_KEY':'NOT_FOR_CHILD','USER':'tester','LOGNAME':'tester'})
+        self.env=patch.dict(os.environ,{'HOME':str(self.home),'MCP_LOCAL_HOME':str(self.home/'.state'),'CONTROL_PLANE_API_KEY':'NOT_FOR_CHILD','NPM_CONFIG_PREFIX':'NOT_FOR_CHILD','PYTHONUSERBASE':'NOT_FOR_CHILD','USER':'tester','LOGNAME':'tester'})
         self.env.start()
 
     def tearDown(self):
@@ -35,7 +35,7 @@ class UnrestrictedHostTest(unittest.TestCase):
         self.assertIn('HOST_OK',logs['text'])
 
     def test_real_home_and_no_tunnel_secret(self):
-        script="import os; from pathlib import Path; print(Path.home()); assert 'CONTROL_PLANE_API_KEY' not in os.environ"
+        script="import os; from pathlib import Path; print(Path.home()); assert not {'CONTROL_PLANE_API_KEY','NPM_CONFIG_PREFIX','PYTHONUSERBASE'} & os.environ.keys()"
         status,logs=self.run_spec(native_dev.spec([sys.executable,'-c',script],timeout=10))
         self.assertEqual(status['state'],'succeeded')
         self.assertIn(str(self.home),logs['text'])

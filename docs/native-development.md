@@ -22,7 +22,7 @@ O `cwd` pode ser absoluto, começar com `~` ou ser relativo ao HOME. O diretóri
 
 ## Ambiente
 
-O processo usa o HOME real da conta, PATH com Homebrew e diretórios do sistema, `~/.local`, `~/.docker` e os prefixos locais de Python e npm. Isso permite que CLIs autenticadas usem suas configurações normais. A chave interna do túnel não é herdada pelo comando.
+O processo usa o HOME real da conta, PATH com Homebrew e diretórios do sistema, `~/.local/bin` e `~/.docker`. Variáveis que alteram os prefixos do Python e npm não são forçadas, permitindo que `nvm` e as configurações normais da conta funcionem. A chave interna do túnel não é herdada pelo comando.
 
 Os comandos possuem as mesmas permissões, rede e acesso a arquivos da conta macOS. Podem alterar o executor, usar credenciais, acessar o Keychain e iniciar outros processos. Não existe sandbox nem confirmação local.
 
