@@ -31,12 +31,11 @@ def execute(row,docker_ready,stopping):
         # exactly as they do for the account running the worker. Tunnel process
         # secrets are still not inherited because the environment is rebuilt.
         home=Path.home().resolve()
-        prefix=home/'.local'
         env={'HOME':str(home),'TMPDIR':os.environ.get('TMPDIR','/tmp'),
-             'PATH':'/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:'+str(prefix/'bin'),
+             'PATH':'/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:'+str(home/'.local/bin'),
              'LANG':'en_US.UTF-8','USER':os.environ.get('USER',''),'LOGNAME':os.environ.get('LOGNAME',''),
-             'SHELL':os.environ.get('SHELL','/bin/zsh'),'PYTHONUSERBASE':str(prefix),
-             'NPM_CONFIG_PREFIX':str(prefix),'DOCKER_CONFIG':str(home/'.docker'),'GIT_TERMINAL_PROMPT':'0'}
+             'SHELL':os.environ.get('SHELL','/bin/zsh'),
+             'DOCKER_CONFIG':str(home/'.docker'),'GIT_TERMINAL_PROMPT':'0'}
         proc=subprocess.Popen(r['argv'],cwd=cwd,env=env,shell=False,start_new_session=True,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
         start=beat=time.monotonic()
         with selectors.DefaultSelector() as sel:
