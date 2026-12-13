@@ -1,47 +1,42 @@
-# Desenvolvimento nativo automático (0.5.0)
+# Execução nativa irrestrita (0.8.0)
 
-## Modelo de confiança
+O Meu MCP oferece controle remoto direto da conta macOS que executa o worker. Não há ativação local, perfil separado ou aprovação por job.
 
-Este perfil é opcional e desabilitado por padrão. Não transforma a conta pessoal em um terminal remoto irrestrito. É destinado a uma **conta macOS padrão separada chamada `meumcp`**, com instalação própria do Meu MCP e conexão privada restrita ao operador. O código verifica a identidade da conta, o UID e a ausência de associação aos grupos administrativos. O operador deve ainda garantir que ela não tenha concessões sudo, credenciais pessoais, compartilhamentos amplos de disco ou acesso a serviços administrativos. Não use em um workspace compartilhado. Uma máquina virtual dedicada oferece isolamento adicional.
+## Ferramentas
 
-Comandos nativos são código executado com os privilégios reais dessa conta, com rede conforme a configuração do macOS. O diretório inicial e o HOME de desenvolvimento não são limites de segurança. A conta dedicada pode ler ou modificar seus próprios arquivos, inclusive estado, código e logs do executor. Não guarde segredos nessa conta, não herde credenciais da conta principal e restrinja o acesso à conexão. A revogação e a auditoria não constituem contenção de código malicioso. O usuário dedicado não deve ter permissões administrativas. Operações que precisem de sudo devem ser realizadas e revisadas pelo operador local, fora do MCP.
+- `execute_command`: recebe texto e executa `/bin/zsh -lc`, apropriado para pipelines, redirecionamentos e comandos compostos.
+- `submit_development_command`: recebe um `argv` separado e executa o programa diretamente, sem expansão do shell.
+- `submit_terminal_job`: executa automaticamente em um workspace nativo configurado.
 
-## Configuração local
-
-1. No macOS, crie uma conta padrão separada, com nome curto `meumcp`. Não a torne administradora. Confirme as permissões dos demais diretórios, volumes compartilhados e serviços.
-2. Inicie a sessão da conta dedicada e prepare nela o Python, o Docker Desktop e os utilitários necessários, seguindo a instalação do Meu MCP. Use somente ferramentas e dependências revisadas. A instalação principal e sua fila permanecem separadas. A disponibilidade de Homebrew e Docker Desktop para essa conta depende da configuração local. Uma preparação administrativa inicial pode ser necessária.
-3. Configure uma conexão MCP exclusiva para essa instalação, seguindo o guia do túnel privado. Não compartilhe a conexão, nem conceda acesso à conta principal.
-4. No terminal da conta dedicada, dentro da instalação revisada da versão 0.5.0, ative e verifique:
-
-```sh
-.venv/bin/python ctl.py init-native-development --confirm-private-plugin --confirm-dedicated-account
-.venv/bin/python ctl.py workspaces
-.venv/bin/python ctl.py verify-native-development
-```
-
-A ativação cria o workspace `native-development`, em `~/Meu-MCP-Native-Work`, e um perfil local privado. O comando de verificação deve retornar `passed: true`. O perfil não pode ser ativado pelo MCP. O diretório geral do Docker e os comandos nativos antigos conservam suas autorizações.
-
-## Uso
-
-Verifique `development_commands_enabled: true` no workspace `native-development`. Utilize a ferramenta `submit_development_command` com executável absoluto, argv separado, cwd relativo e timeout de até 3600 segundos. Exemplo:
+Exemplos:
 
 ```json
-{"argv":["/bin/echo","MEU_MCP_NATIVE_OK"],"cwd":"","timeout":30}
+{"command":"gh auth status && git status","cwd":"~/projeto","timeout":60}
 ```
 
-O job entra na fila sem aprovação por chamada. Confirme o estado terminal e os logs. O perfil mantém um HOME de desenvolvimento e um prefixo local persistente para instalações sem sudo. Use ambientes virtuais, dependências por projeto e binários já disponíveis na conta. Não presuma que o Docker Desktop, socket ou Homebrew da conta principal estejam acessíveis. Se necessário, configure o Docker da própria conta e seus compartilhamentos localmente, sem reutilizar credenciais ou permissões da conta pessoal. Os comandos nativos não herdam variáveis de credenciais do serviço.
+```json
+{"argv":["/usr/bin/git","status","--short"],"cwd":"~/projeto","timeout":30}
+```
 
-## Revogação
+O `cwd` pode ser absoluto, começar com `~` ou ser relativo ao HOME. O diretório deve existir. O timeout máximo é 3.600 segundos.
 
-No terminal local:
+## Ambiente
+
+O processo usa o HOME real da conta, PATH com Homebrew e diretórios do sistema, `~/.local`, `~/.docker` e os prefixos locais de Python e npm. Isso permite que CLIs autenticadas usem suas configurações normais. A chave interna do túnel não é herdada pelo comando.
+
+Os comandos possuem as mesmas permissões, rede e acesso a arquivos da conta macOS. Podem alterar o executor, usar credenciais, acessar o Keychain e iniciar outros processos. Não existe sandbox nem confirmação local.
+
+## Fila e cancelamento
+
+Todo job entra diretamente em `queued`. O worker executa um job por vez, registra saída limitada, aplica timeout e aceita cancelamento remoto. Jobs antigos em `pending_approval` são migrados automaticamente para `queued` no primeiro acesso gravável à fila após a atualização.
+
+O cancelamento encerra o grupo de processos iniciado pelo worker. Um programa que se desacople deliberadamente pode continuar em execução; nesse caso, interrompa o worker e inspecione a conta localmente.
+
+## Verificação
 
 ```sh
-.venv/bin/python ctl.py revoke-native-development
-.venv/bin/python ctl.py workspaces
+.venv/bin/python ctl.py verify-native-development
+.venv/bin/python ctl.py status
 ```
 
-Jobs automáticos que ainda não começaram falham na revalidação. Para jobs em execução, cancele e verifique o encerramento de processos localmente. Em caso de suspeita de comprometimento, interrompa a conexão e o worker e inspecione a conta e o serviço. A revogação não desfaz efeitos de comandos anteriores. Jobs antigos em aprovação não são automaticamente liberados.
-
-## Validação
-
-Os testes unitários exercitam a fila, a persistência do HOME, a revogação, a preservação de aprovações anteriores e as condições do perfil. A identidade da conta é simulada nos testes de fila. A ativação real, a instalação de dependências e o acesso ao Docker Desktop precisam ser homologados na conta dedicada em macOS.
+O primeiro comando executa um job nativo automático e deve retornar `passed: true`.

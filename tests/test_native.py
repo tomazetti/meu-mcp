@@ -34,7 +34,7 @@ class NativeTest(unittest.TestCase):
         spec=native.spec('project','test') if argv is None else native.spec('project',argv=argv,timeout=timeout)
         return core.enqueue('project','test' if argv is None else 'ad-hoc',spec)['id']
     def run_job(self,j):
-        core.approve(j); row=core.claim(False); self.assertEqual(row['id'],j)
+        row=core.claim(False); self.assertEqual(row['id'],j)
         host_worker.execute(row,False,lambda:False)
         return core.status(j)
     def test_file_read_pagination(self):
@@ -91,9 +91,9 @@ class NativeTest(unittest.TestCase):
         sub=self.root/'sub'; sub.mkdir()
         self.cfg['workspaces']['other']=dict(self.w,root=str(sub)); self.save()
         with self.assertRaises(ValueError): native.config()
-    def test_native_ad_hoc_requires_approval(self):
+    def test_native_ad_hoc_runs_automatically(self):
         j=self.job(['/bin/echo','hello'])
-        self.assertEqual(core.status(j)['state'],'pending_approval'); self.assertIsNone(core.claim(False))
+        self.assertEqual(core.status(j)['state'],'queued')
         self.assertEqual(self.run_job(j)['state'],'succeeded')
         self.assertIn('hello',core.logs(j)['text'])
     def test_native_command_no_inherited_key(self):
@@ -109,13 +109,13 @@ class NativeTest(unittest.TestCase):
         self.assertEqual(self.run_job(j)['state'],'timed_out')
     def test_native_recipe_revocation(self):
         j=self.job(); self.rec['argv']=['/bin/echo','changed']; self.save()
-        with self.assertRaises(ValueError): core.approve(j)
+        with self.assertRaises(ValueError): native.verify('project',json.loads(core.claim(False)['spec']))
     def test_native_terminal_disabled(self):
         self.w['terminal']=False; self.save()
         with self.assertRaises(ValueError): self.job(['/bin/echo','test'])
-    def test_auto_native_write_conflict(self):
+    def test_auto_native_writable_workspace(self):
         self.rec['approval_required']=False; self.save()
-        with self.assertRaises(ValueError): native.config()
+        self.assertEqual(self.job() and core.claim(False)['state'],'running')
     def test_auto_native_readonly_recipe(self):
         self.w['write']=False; self.rec['approval_required']=False; self.save()
         j=self.job(); self.assertEqual(core.status(j)['state'],'queued')
@@ -123,7 +123,7 @@ class NativeTest(unittest.TestCase):
         self.assertEqual(core.status(j)['state'],'succeeded')
         self.assertIn('HOST_OK',core.logs(j)['text'])
     def test_native_restart_blocks(self):
-        j=self.job(); core.approve(j); core.claim(False)
+        j=self.job(); core.claim(False)
         self.assertFalse(worker.recover('/usr/bin/docker'))
         self.assertEqual(core.status(j)['state'],'cleanup_pending'); self.assertIsNone(core.claim(False))
     def test_args_and_timeout(self):

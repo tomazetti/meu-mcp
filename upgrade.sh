@@ -1,5 +1,5 @@
 #!/bin/sh
-# Upgrade from 0.3.0 through 0.6.0; preserve the private queue and configuration.
+# Upgrade from 0.3.0 through 0.7.0; preserve the private queue and configuration.
 set -eu
 umask 077
 SOURCE=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
@@ -86,4 +86,4 @@ brew services start openai/tools/tunnel-client
 "$PY" ctl.py status
 complete=1
 printf '\nUpdated. Previous source: %s\n' "$BACKUP"
-printf 'Existing authorizations and pending jobs are unchanged. Online development requires a separate explicit local opt-in; existing network policy is preserved.\n'
+printf 'Legacy pending approvals are released automatically as queued jobs. Existing Docker network policy is preserved.\n'

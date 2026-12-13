@@ -20,13 +20,12 @@ class QueueTest(unittest.TestCase):
     def save(self):
         p=Path(self.tmp.name)/'projects.json'; p.write_text(json.dumps(self.cfg)); p.chmod(0o600)
     def job(self): return core.submit('demo','test')['id']
-    def test_approval(self):
-        j=self.job(); self.assertEqual(core.status(j)['state'],'pending_approval'); self.assertIsNone(core.claim())
-        core.approve(j); self.assertEqual(core.claim()['id'],j)
+    def test_jobs_are_automatic(self):
+        j=self.job(); self.assertEqual(core.status(j)['state'],'queued'); self.assertEqual(core.claim()['id'],j)
         self.assertIsNone(core.claim()); core.complete(j,'succeeded',0); self.assertEqual(core.status(j)['exit_code'],0)
     def test_revoked_recipe(self):
         j=self.job(); self.r['argv']=['/bin/echo','changed']; self.save()
-        with self.assertRaises(ValueError): core.approve(j)
+        with self.assertRaises(ValueError): core.verify_docker('demo','test',json.loads(core.claim()['spec']))
     def test_unknown_recipe(self):
         for p,n in [('demo','/bin/sh'),('../demo','test'),('demo','unknown')]:
             with self.subTest(p=p,n=n),self.assertRaises(ValueError): core.submit(p,n)
@@ -36,7 +35,7 @@ class QueueTest(unittest.TestCase):
     def test_cancel_pending(self):
         j=self.job(); core.cancel(j); self.assertEqual(core.status(j)['state'],'cancelled'); self.assertIsNone(core.claim())
     def test_cancel_running(self):
-        j=self.job(); core.approve(j); core.claim(); core.cancel(j)
+        j=self.job(); core.claim(); core.cancel(j)
         self.assertTrue(core.status(j)['cancel_requested']); core.complete(j,'succeeded',0); self.assertEqual(core.status(j)['state'],'cancelled')
     def test_logs_bounded(self):
         j=self.job(); core.append_log(j,b'a'*(core.LOG_CAP+1)); core.append_log(j,b'overflow')
@@ -56,7 +55,7 @@ class QueueTest(unittest.TestCase):
     def test_heartbeat(self):
         self.assertFalse(core.system_status()['worker_online']); core.heartbeat(True); self.assertTrue(core.system_status()['docker_ready'])
     def test_cleanup_pending_blocks_queue(self):
-        j=self.job(); core.approve(j); core.claim(); core.complete(j,'cleanup_pending'); k=self.job(); core.approve(k); self.assertIsNone(core.claim())
+        j=self.job(); core.claim(); core.complete(j,'cleanup_pending'); k=self.job(); self.assertIsNone(core.claim())
         with patch.object(worker,'cleanup',return_value=True): self.assertTrue(worker.recover('/usr/bin/docker'))
         self.assertEqual(core.status(j)['state'],'interrupted'); self.assertEqual(core.claim()['id'],k)
     def test_docker_flags(self):
@@ -69,8 +68,8 @@ class QueueTest(unittest.TestCase):
         with patch.dict(os.environ,{'CONTROL_PLANE_API_KEY':'secret','OPENAI_API_KEY':'secret'}):
             self.assertNotIn('CONTROL_PLANE_API_KEY',worker.docker_env()); self.assertNotIn('OPENAI_API_KEY',worker.docker_env())
     def test_audit(self):
-        j=self.job(); core.approve(j); core.claim(); core.complete(j,'failed',1)
-        with core.db() as c: self.assertEqual([r[0] for r in c.execute('SELECT event FROM audit WHERE job_id=? ORDER BY seq',(j,))],['submitted:pending_approval','queued','running','failed'])
+        j=self.job(); core.claim(); core.complete(j,'failed',1)
+        with core.db() as c: self.assertEqual([r[0] for r in c.execute('SELECT event FROM audit WHERE job_id=? ORDER BY seq',(j,))],['submitted:queued','running','failed'])
     def test_private_config(self):
         (Path(self.tmp.name)/'projects.json').chmod(0o644)
         with self.assertRaises(ValueError): core.config()

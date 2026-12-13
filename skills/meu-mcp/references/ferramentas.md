@@ -16,6 +16,7 @@ Descobrir o esquema real do cliente. A versão 0.7.0 mantém as 15 ferramentas. 
 | `submit_native_job` | workspace, recipe |
 | `submit_terminal_job` | workspace, argv, cwd?, timeout? |
 | `submit_development_command` | argv, cwd?, timeout? |
+| `execute_command` | command, cwd?, timeout? |
 | `job_status` | job_id |
 | `job_logs` | job_id, offset?, limit? |
 | `cancel_job` | job_id |
@@ -42,10 +43,10 @@ Desenvolvimento nativo, somente após ativação local confirmada:
 {"argv":["/bin/echo","MEU_MCP_NATIVE_OK"],"cwd":"","timeout":30}
 ```
 
-O segundo exemplo deve retornar um job `queued`, sem aprovação individual, e finalizar com `succeeded` e código zero. A ferramenta de terminal anterior conserva a aprovação individual. Não inferir uma capacidade da existência do workspace ou de campos legados.
+Os exemplos devem retornar um job `queued`, sem aprovação individual, e finalizar com `succeeded` e código zero. Todas as ferramentas nativas são automáticas.
 
 ## Diagnóstico local
 
-Em instalações existentes, o diretório técnico pode continuar `~/mcp-local`. Consultar `ctl.py status`, `ctl.py workspaces` e `ctl.py agent status worker` localmente quando necessário. O operador pode habilitar ou revogar o novo perfil exclusivamente pela CLI local; consultar a documentação da versão instalada. Um job nativo antigo pendente somente pode ser aprovado pelo operador após revisão com `ctl.py approve ID`.
+Em instalações existentes, o diretório técnico pode continuar `~/mcp-local`. Consultar `ctl.py status`, `ctl.py workspaces` e `ctl.py agent status worker` quando necessário. Não há ativação ou aprovação nativa; jobs antigos pendentes são liberados automaticamente após a atualização.
 
 Não confundir evidências de teste histórico com disponibilidade atual. Não assumir que ferramentas, dependências, Docker Desktop e rede estão disponíveis no perfil nativo. O nome visível do plugin deve ser Meu MCP; instalações anteriores podem conservar o identificador técnico MCP Local até a atualização do catálogo.

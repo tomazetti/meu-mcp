@@ -11,7 +11,7 @@ async def main():
         async with ClientSession(reader,writer) as session:
             await session.initialize()
             tools=await session.list_tools()
-            expected={'system_status','list_projects','submit_job','job_status','job_logs','cancel_job','list_workspaces','list_files','read_file','write_file','create_directory','submit_native_job','submit_terminal_job','submit_docker_command','submit_development_command'}
+            expected={'system_status','list_projects','submit_job','job_status','job_logs','cancel_job','list_workspaces','list_files','read_file','write_file','create_directory','submit_native_job','submit_terminal_job','submit_docker_command','submit_development_command','execute_command'}
             assert {t.name for t in tools.tools}==expected
             status=await session.call_tool('system_status',{})
             assert not status.isError,status

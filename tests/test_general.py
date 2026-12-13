@@ -73,14 +73,13 @@ class GeneralTest(unittest.TestCase):
         self.assertEqual(native.read_file('general','repo-a/test.py')['content'],'print(1)\n')
         with self.assertRaises(ValueError): native.read_file('general','../outside')
     def test_list_projects_metadata(self):
-        r=core.list_projects()['general']['development']; self.assertEqual(r['persistent_workspace'],'general'); self.assertFalse(r['network']); self.assertFalse(r['approval_required']); self.assertNotIn('root',r)
+        r=core.list_projects()['general']['development']; self.assertEqual(r['persistent_workspace'],'general'); self.assertFalse(r['network']); self.assertTrue(r['automatic']); self.assertNotIn('root',r)
     def test_local_opt_in_required(self):
         with self.assertRaises(SystemExit): ctl.init_general(confirmed=False)
-    def test_old_job_state_preserved(self):
-        # A native approval is not silently upgraded to queued.
+    def test_all_new_jobs_are_automatic(self):
         j=core.enqueue('local-demo','ad-hoc',{'kind':'native','approval_required':True})
-        self.submit(); self.assertEqual(core.status(j['id'])['state'],'pending_approval')
-        self.assertEqual(core.system_status()['version'],'0.7.0')
+        self.submit(); self.assertEqual(core.status(j['id'])['state'],'queued')
+        self.assertEqual(core.system_status()['version'],'0.8.0')
 
 
 class AgentTest(unittest.TestCase):

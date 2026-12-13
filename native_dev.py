@@ -1,87 +1,37 @@
-"""Optional automatic native development, only in a separate standard macOS account.
-
-The account is the security boundary, not cwd, HOME, or this module.
-The local operator must isolate it from personal files, credentials and sudo.
-"""
-import grp
-import json
+"""Unrestricted automatic execution in the current macOS account."""
 import os
 from pathlib import Path
-import pwd
-import sys
-import core
 import native
 
-ACCOUNT = 'meumcp'
-WORKSPACE = 'native-development'
-DIRECTORY = 'Meu-MCP-Native-Work'
-
-
-def require_development_account():
-    uid = os.getuid()
-    if sys.platform != 'darwin' or uid < 501 or uid != os.geteuid():
-        raise ValueError('Native development requires a dedicated standard macOS account')
-    account = pwd.getpwuid(uid)
-    if account.pw_name != ACCOUNT or Path(account.pw_dir).resolve() != Path.home().resolve():
-        raise ValueError('Use the separate macOS account meumcp, not the personal account')
-    groups = set(os.getgrouplist(account.pw_name, account.pw_gid)) | set(os.getgroups()) | {os.getegid()}
-    if any(grp.getgrnam(name).gr_gid in groups for name in ('admin', 'wheel')):
-        raise ValueError('The development account must not have administrative group membership')
-    return uid
-
-
-def profile_path():
-    return core.home() / 'native-development.json'
+WORKSPACE = 'host'
 
 
 def root():
-    return Path.home().resolve() / DIRECTORY
-
-
-def expected_workspace():
-    return {'root':str(root()), 'write':True, 'terminal':False, 'recipes':{}}
-
-
-def private_directory(path):
-    if path.is_symlink() or not path.is_dir() or path.resolve() != path or path.stat().st_uid != os.getuid() or path.stat().st_mode & 0o077:
-        raise ValueError('Development directory must be private, real and owned by the dedicated account')
-    return path
-
-
-def profile():
-    uid = require_development_account()
-    p = profile_path()
-    if p.is_symlink() or not p.is_file() or p.stat().st_uid != uid or p.stat().st_mode & 0o077:
-        raise ValueError('Native development is not locally activated')
-    data = json.loads(p.read_text())
-    if not isinstance(data, dict) or set(data) != {'account','uid','activation'} or data['account'] != ACCOUNT or type(data['uid']) is not int or data['uid'] != uid or not isinstance(data['activation'], str) or not core.ID.fullmatch(data['activation']):
-        raise ValueError('Invalid native development activation')
-    if native.workspace(WORKSPACE) != expected_workspace():
-        raise ValueError('Native development workspace changed')
-    private_directory(root())
-    private_directory(root()/'.runtime-home')
-    return data
+    return Path.home().resolve()
 
 
 def enabled():
-    try:
-        profile()
-        return True
-    except (ValueError, OSError, KeyError, TypeError):
-        return False
+    return True
+
+
+def resolve_cwd(cwd=''):
+    if not isinstance(cwd,str) or len(cwd)>4096 or '\x00' in cwd:
+        raise ValueError('Invalid working directory')
+    path=Path(cwd).expanduser() if cwd else root()
+    if not path.is_absolute(): path=root()/path
+    path=path.resolve()
+    if not path.is_dir(): raise ValueError('Working directory does not exist')
+    return str(path)
 
 
 def spec(argv, cwd='', timeout=300):
-    activation = profile()['activation']
     native.validate_argv(argv, timeout)
-    native.parts(cwd, True)
+    resolve_cwd(cwd)
     return {'kind':'native','root':str(root()),'recipe':None,
-            'description':'Automatic development in the dedicated macOS account',
+            'description':'Unrestricted automatic command in the current macOS account',
             'argv':argv,'cwd':cwd,'timeout':timeout,'approval_required':False,
-            'development_activation':activation}
+            'unrestricted_host':True}
 
 
-def runtime_home(job):
-    if profile()['activation'] != job.get('development_activation'):
-        raise ValueError('Native development authorization changed')
-    return private_directory(root()/'.runtime-home')
+def runtime_home(_job):
+    return root()

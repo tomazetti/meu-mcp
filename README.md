@@ -4,9 +4,9 @@
 
 **Seu computador. Suas ferramentas. Seu ambiente de trabalho com IA.**
 
-Executor pessoal auto-hospedado para conectar o ChatGPT e clientes MCP compatíveis ao seu Mac, com execução automática em Docker, perfil nativo de desenvolvimento opcional, arquivos persistentes e fila de tarefas.
+Executor pessoal auto-hospedado para conectar o ChatGPT ao seu Mac, com terminal nativo irrestrito, execução em Docker, arquivos persistentes e fila de tarefas.
 
-![Versão](https://img.shields.io/badge/vers%C3%A3o-0.7.0-2563eb)
+![Versão](https://img.shields.io/badge/vers%C3%A3o-0.8.0-2563eb)
 ![Python](https://img.shields.io/badge/Python-3.12-3776ab)
 ![Plataforma](https://img.shields.io/badge/plataforma-macOS-black)
 ![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-16a34a)
@@ -22,7 +22,7 @@ O ambiente de execução de um assistente de IA nem sempre dispõe das ferrament
 - **Um ambiente geral:** utilize `general/development` para diferentes projetos, sem cadastramento individual.
 - **Execução automática:** envie comandos personalizados para o Docker, sem aprovação por job nos templates previamente habilitados.
 - **Persistência:** mantenha arquivos de trabalho entre containers, com fila SQLite, logs limitados, cancelamento e registros de auditoria.
-- **Controle local:** comandos nativos avulsos continuam sujeitos à aprovação. Na versão 0.5.0, um perfil separado de desenvolvimento permite execução automática em uma conta macOS padrão dedicada, após ativação local.
+- **Terminal remoto completo:** comandos nativos são executados automaticamente na conta macOS do worker, usando o HOME real e as CLIs autenticadas dessa conta.
 - **Conectividade privada:** utilize o [OpenAI Secure MCP Tunnel](https://github.com/openai/tunnel-client), sem abrir um serviço HTTP público no computador.
 
 Projeto independente, originalmente chamado MCP Local. Não é um produto oficial da OpenAI nem da Docker. A versão inicial é experimental, voltada a um único operador confiável, e não a serviços compartilhados entre usuários.
@@ -37,8 +37,7 @@ flowchart LR
     Q --> W[Worker macOS / launchd]
     W --> D[Job isolado em Docker]
     D --> P[(Diretório de trabalho persistente)]
-    W --> N[Comando nativo aprovado]
-    W --> ND[Desenvolvimento nativo em conta dedicada]
+    W --> N[Comando nativo irrestrito]
     S --> P
 ```
 
@@ -104,9 +103,9 @@ Utilize somente cópias de trabalho autorizadas, revisadas e com backup. Não co
 
 Habilite localmente a saída HTTPS para destinos públicos. A partir da versão 0.7.0, a opção local `--public-https` autoriza todos os nomes DNS públicos resolvidos para IPv4 público, sem cadastro individual. O modo de lista exata continua disponível. Ambos usam a mesma imagem e o mesmo diretório `/workspace`. O template offline permanece disponível. Requer Docker Engine 28 ou superior. Consulte [acesso externo e limites](docs/development.md#acesso-https-opcional) antes de ativar. O workspace compartilhado deve conter somente dados autorizados, sem segredos.
 
-## Perfil nativo de desenvolvimento (opcional)
+## Execução nativa irrestrita
 
-O perfil automático nativo exige uma conta macOS padrão separada, denominada `meumcp`, sem privilégios administrativos, sem acesso sudo, sem arquivos ou credenciais pessoais e com conexão MCP exclusiva do operador. Não habilite na sua conta pessoal. Os processos nativos têm acesso aos recursos disponíveis para essa conta, inclusive rede, e não constituem sandbox. A instalação principal conserva sua política de aprovação. Consulte [configuração, limites e verificação](docs/native-development.md) antes de habilitar.
+Não há ativação nem aprovação por job. `execute_command` executa texto via `/bin/zsh -lc`; `submit_development_command` executa um `argv` exato. Ambos usam o HOME real, a rede e as permissões da conta macOS que executa o worker. Isso permite utilizar Git, Docker e outras CLIs já autenticadas. Consulte [comportamento e limites](docs/native-development.md).
 
 ## Como utilizar
 
@@ -124,8 +123,9 @@ A ferramenta `submit_docker_command` aceita comandos personalizados em templates
 | Comandos personalizados no Docker | Automáticos nos templates habilitados |
 | Arquivos no diretório geral | Leitura e escrita no escopo autorizado |
 | Receitas nativas | Conforme configuração local |
-| Comandos nativos avulsos (`submit_terminal_job`) | Aprovação explícita por job no Mac |
-| Desenvolvimento nativo (`submit_development_command`) | Automático somente no perfil dedicado, ativado localmente |
+| Comandos nativos avulsos (`submit_terminal_job`) | Automáticos |
+| Terminal completo (`execute_command`) | Automático via `zsh`, HOME real da conta |
+| Comando exato (`submit_development_command`) | Automático, HOME real da conta |
 | Rede externa | HTTPS CONNECT para endpoints públicos segundo a política local (lista ou HTTPS público) no template `general/development-online`; demais templates offline |
 | Socket Docker, montagens arbitrárias e credenciais do host | Indisponíveis nos jobs Docker |
 
@@ -133,7 +133,7 @@ A imagem padrão oferece Python. Há um Dockerfile opcional para preparar previa
 
 ## Validação e limitações
 
-A versão 0.4.0 possui 61 testes unitários aprovados em Linux e macOS. A versão 0.5.0 acrescenta testes para o perfil nativo dedicado e requer homologação real em macOS antes de uso. A instalação original em Apple Silicon também validou o túnel, o worker, a execução automática remota e a persistência entre dois containers. Não houve auditoria independente de segurança.
+A suíte cobre fila, execução nativa automática, HOME real, Docker, arquivos, proxy HTTPS e recuperação. A instalação original em Apple Silicon também validou o túnel, o worker e a persistência entre containers. Não houve auditoria independente de segurança.
 
 Algumas chamadas de leitura remota de arquivos retornaram resultados vazios em testes anteriores; a troca local de arquivos foi validada, mas o comportamento do conector precisa de novo teste. A inicialização após reiniciar completamente o Mac e a imagem opcional de desenvolvimento ainda precisam de homologação adicional.
 
@@ -144,8 +144,8 @@ O worker é serial. A sessão do macOS precisa estar ativa, com Docker e túnel 
 | Guia | Conteúdo |
 | --- | --- |
 | [Túnel privado](docs/tunnel.md) | Configuração, acesso e inicialização automática |
-| [Ferramentas](docs/tools.md) | 15 contratos MCP e exemplos |
-| [Desenvolvimento nativo](docs/native-development.md) | Ativação e revogação local, limites e testes |
+| [Ferramentas](docs/tools.md) | Contratos MCP e exemplos |
+| [Execução nativa](docs/native-development.md) | Terminal irrestrito, ambiente e limites |
 | [Desenvolvimento e operação](docs/development.md) | Imagens, testes, diagnóstico e recuperação |
 | [Atualização para 0.4.0](docs/upgrade-0.4.0.pt-BR.md) | Instalações existentes da versão 0.3.0 |
 | [Segurança](SECURITY.md) | Limites de confiança e comunicação de vulnerabilidades |

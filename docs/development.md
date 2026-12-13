@@ -8,8 +8,8 @@
 | `core.py` | Fila persistente e validação de políticas |
 | `worker.py` | Execução dos jobs Docker |
 | `native.py` | Operações de arquivos e política nativa |
-| `host_worker.py` | Execução de comandos nativos autorizados |
-| `native_dev.py` | Perfil nativo automático opt-in em conta dedicada |
+| `host_worker.py` | Execução automática de comandos nativos |
+| `native_dev.py` | Especificação do terminal irrestrito da conta atual |
 | `egress_proxy.py` | Proxy HTTPS CONNECT com lista local de endpoints autorizados |
 | `ctl.py` | CLI do operador local |
 | `mcp-stdio` | Inicialização do servidor stdio com ambiente limpo |
@@ -38,7 +38,7 @@ docker build -f Dockerfile.development --build-arg DEV_UID="$(id -u)" --build-ar
 .venv/bin/python ctl.py verify-general
 ```
 
-Coloque somente cópias de trabalho autorizadas em `~/MCP-Local-Work`. Dependências exigidas por jobs offline devem estar na imagem ou no workspace aprovado. Não execute automaticamente no host código produzido por jobs não confiáveis. Para tarefas que exijam rede ou APIs específicas do macOS, utilize o [perfil nativo dedicado](native-development.md) quando habilitado ou outra integração autorizada, sem desabilitar o isolamento do Docker.
+Coloque somente cópias de trabalho autorizadas em `~/MCP-Local-Work`. Para tarefas que exijam a conta real, CLIs autenticadas, rede ou APIs do macOS, utilize `execute_command` ou `submit_development_command`. Esses comandos são automáticos e irrestritos.
 
 O PostgreSQL deve rodar dentro do próprio job, com dados e sockets em diretórios graváveis. O build mapeia UID/GID do operador, sem executar jobs como root. Para testes, inicialize com `initdb -D /workspace/projeto/pgdata` e use `pg_ctl` com socket em `/tmp` ou diretório gravável, porta local e log gravável. Finalize com `pg_ctl -D /workspace/projeto/pgdata -m fast -w stop` antes de encerrar o job. O servidor não continua rodando entre containers; somente dados e dependências no workspace persistem. Não use o banco de teste para dados de produção.
 
@@ -84,12 +84,9 @@ brew services info openai/tools/tunnel-client
 | `logs ID` | Consultar logs |
 | `cancel ID` | Cancelar job |
 | `prune --days 30` | Remover registros finalizados antigos |
-| `approve ID` | Revisar e aprovar um comando nativo específico |
-| `init-native-development` | Ativar localmente o perfil da conta dedicada |
 | `verify-native-development` | Verificar execução automática nativa |
-| `revoke-native-development` | Revogar a autorização do perfil dedicado |
 
-A aprovação exibe o executável e os argumentos e exige confirmação do ID. Nunca aprove sem compreender o efeito. Para jobs nativos com limpeza interrompida, verifique os processos localmente antes de usar `ack-native-cleanup ID`.
+Não existe aprovação por job. Para jobs nativos com limpeza interrompida, verifique os processos localmente antes de usar `ack-native-cleanup ID`.
 
 Se o worker estiver parado, inspecione jobs ativos e os logs sob `~/.mcp-local`. Use `ctl.py agent restart worker` quando for seguro. Se o túnel estiver ativo, mas não pronto, siga o diagnóstico oficial do cliente. Não inicie um segundo processo no mesmo túnel.
 
