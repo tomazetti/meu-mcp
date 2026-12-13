@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 0.8.0
+
+- Removido o fluxo de aprovação local e o estado funcional `pending_approval`; todos os novos jobs entram diretamente em `queued`.
+- Nova ferramenta `execute_command` para execução automática via `/bin/zsh -lc`.
+- `submit_development_command` disponível sem ativação, usando HOME real, rede, permissões e CLIs autenticadas da conta macOS do worker.
+- Removida a exigência da conta dedicada `meumcp`. Jobs pendentes de versões anteriores são migrados automaticamente para a fila.
+- Mantidos fila serial, timeout, cancelamento, logs, auditoria operacional e isolamento dos perfis Docker.
+
 ## 0.7.0
 
 - Imagem de desenvolvimento baseada em Debian 13 com PostgreSQL 17, psql, initdb, pg_ctl, libpq-dev, curl e unzip. UID/GID configuráveis durante o build para execução não root e compatibilidade de arquivos no Mac.

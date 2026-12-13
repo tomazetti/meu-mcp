@@ -37,9 +37,9 @@ class AutomaticDockerTest(unittest.TestCase):
     def test_invalid(self):
         for argv, timeout in [(['echo'],30),(['/bin/echo','\0'],30),(['/bin/echo'],61),(['/bin/echo'],0)]:
             with self.subTest(argv=argv,timeout=timeout), self.assertRaises(ValueError): core.submit_docker_command('demo','python',argv,timeout)
-    def test_no_approval_template(self):
+    def test_legacy_approval_flag_is_ignored(self):
         self.r['approval_required']=True; self.save()
-        with self.assertRaises(ValueError): core.config()
+        self.assertEqual(core.submit_docker_command('demo','python',['/bin/echo','ok'])['state'],'queued')
     def test_image_revocation(self):
         j=core.submit_docker_command('demo','python',['/bin/echo','ok']); row=core.claim()
         self.r['image']='sha256:'+'b'*64; self.save()

@@ -1,4 +1,4 @@
-"""Persistent, locally administered job queue for Docker and approved host jobs."""
+"""Persistent job queue for Docker and unrestricted host jobs."""
 from contextlib import contextmanager
 from pathlib import Path
 import json
@@ -12,7 +12,7 @@ import egress_proxy
 NAME = re.compile(r'^[a-z][a-z0-9_-]{0,63}$')
 IMAGE = re.compile(r'^sha256:[a-f0-9]{64}$')
 ID = re.compile(r'^[a-f0-9]{32}$')
-ACTIVE = ('pending_approval', 'queued', 'running', 'cleanup_pending')
+ACTIVE = ('queued', 'running', 'cleanup_pending')
 FINAL = ('succeeded', 'failed', 'cancelled', 'timed_out', 'interrupted')
 LOG_CAP = 131072
 MAX_JOBS = 500
@@ -51,9 +51,9 @@ def config():
             if type(r['timeout']) is not int or not 1 <= r['timeout'] <= 3600:
                 raise ValueError('Invalid timeout')
             if type(r['approval_required']) is not bool or not isinstance(r['description'], str) or len(r['description']) > 500:
-                raise ValueError('Invalid approval or description')
-            if type(r.get('allow_ad_hoc',False)) is not bool or (r.get('allow_ad_hoc',False) and r['approval_required']):
-                raise ValueError('Ad hoc Docker jobs require an explicitly enabled automatic image template')
+                raise ValueError('Invalid legacy approval field or description')
+            if type(r.get('allow_ad_hoc',False)) is not bool:
+                raise ValueError('Invalid ad hoc Docker setting')
             online=(project,name)==('general','development-online')
             if 'egress_hosts' in r or 'egress_generation' in r or online:
                 if not online or r.get('persistent_workspace')!='general' or 'egress_hosts' not in r:
@@ -65,7 +65,7 @@ def config():
                 if not isinstance(offline,dict) or offline.get('image')!=r['image'] or offline.get('persistent_workspace')!='general':
                     raise ValueError('Online and offline templates must share the approved image and workspace')
             if 'persistent_workspace' in r:
-                if project!='general' or name not in ('development','development-online') or r['persistent_workspace']!='general' or not r.get('allow_ad_hoc') or r['approval_required'] or r['workdir']!='/workspace':
+                if project!='general' or name not in ('development','development-online') or r['persistent_workspace']!='general' or not r.get('allow_ad_hoc') or r['workdir']!='/workspace':
                     raise ValueError('Invalid persistent workspace or template')
             if not isinstance(r['workdir'], str) or not r['workdir'].startswith('/') or '..' in Path(r['workdir']).parts:
                 raise ValueError('Invalid container workdir')
@@ -94,6 +94,15 @@ def db(write=False):
             actor TEXT NOT NULL, event TEXT NOT NULL);
           CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);''')
         c.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
+        if write:
+            # Version 0.8 removes approvals. Release every legacy pending job so
+            # upgrades cannot leave work permanently stuck in an obsolete state.
+            pending=[r[0] for r in c.execute("SELECT id FROM jobs WHERE state='pending_approval'")]
+            if pending:
+                now=time.time()
+                c.execute("UPDATE jobs SET state='queued',updated=? WHERE state='pending_approval'",(now,))
+                c.executemany('INSERT INTO audit(job_id,at,actor,event) VALUES (?,?,?,?)',
+                              [(jid,now,'migration','queued:approval_removed') for jid in pending])
         yield c
         c.commit()
     except BaseException:
@@ -131,7 +140,7 @@ def recipe(project, name):
 
 
 def list_projects():
-    return {p:{n:({k:r[k] for k in ('description','timeout','approval_required')} | {'allow_ad_hoc':r.get('allow_ad_hoc',False)} | ({'persistent_workspace':'general','network':'https_proxy' if r.get('egress_hosts') else False} if r.get('persistent_workspace') else {}) | ({'egress_hosts':r['egress_hosts'],'egress_policy':'public_https' if r['egress_hosts']==['*'] else 'allowlist'} if r.get('egress_hosts') else {})) for n,r in jobs.items()} for p,jobs in config()['projects'].items()}
+    return {p:{n:({'description':r['description'],'timeout':r['timeout'],'automatic':True} | {'allow_ad_hoc':r.get('allow_ad_hoc',False)} | ({'persistent_workspace':'general','network':'https_proxy' if r.get('egress_hosts') else False} if r.get('persistent_workspace') else {}) | ({'egress_hosts':r['egress_hosts'],'egress_policy':'public_https' if r['egress_hosts']==['*'] else 'allowlist'} if r.get('egress_hosts') else {})) for n,r in jobs.items()} for p,jobs in config()['projects'].items()}
 
 
 def general_root():
@@ -157,7 +166,7 @@ def submit(project, name):
 
 def docker_command_spec(project, template, argv, timeout):
     base=recipe(project,template)
-    if not base.get('allow_ad_hoc',False) or base['approval_required']:
+    if not base.get('allow_ad_hoc',False):
         raise ValueError('Automatic Docker commands not enabled for this template')
     if not isinstance(argv,list) or not 1<=len(argv)<=64 or not all(isinstance(a,str) and len(a)<=4096 and '\0' not in a for a in argv) or not argv[0].startswith('/'):
         raise ValueError('Use an absolute container executable and bounded argv')
@@ -189,11 +198,11 @@ def verify_docker(project, name, spec):
 def enqueue(project,name,r):
     jid = uuid.uuid4().hex
     now = time.time()
-    state = 'pending_approval' if r['approval_required'] else 'queued'
+    state = 'queued'
     with db(True) as c:
         if c.execute('SELECT count(*) FROM jobs').fetchone()[0] >= MAX_JOBS:
             raise ValueError('Storage limit reached; local operator must prune jobs')
-        if c.execute("SELECT count(*) FROM jobs WHERE state IN ('pending_approval','queued','running','cleanup_pending')").fetchone()[0] >= MAX_ACTIVE:
+        if c.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running','cleanup_pending')").fetchone()[0] >= MAX_ACTIVE:
             raise ValueError('Queue full')
         c.execute('INSERT INTO jobs(id,project,recipe,spec,state,created,updated) VALUES (?,?,?,?,?,?,?)', (jid,project,name,json.dumps(r,sort_keys=True),state,now,now))
         audit(c,jid,'mcp','submitted:'+state)
@@ -221,25 +230,10 @@ def transition(c,jid,state,actor,outcome=None,exit_code=None):
     audit(c,jid,actor,state)
 
 
-def approve(jid):
-    with db(True) as c:
-        row=read_job(c,jid)
-        if row['state']!='pending_approval':
-            raise ValueError('Not pending local approval')
-        r=json.loads(row['spec'])
-        if r.get('kind')=='native':
-            import native
-            native.verify(row['project'],r)
-        elif r != recipe(row['project'],row['recipe']):
-            raise ValueError('Recipe changed; cancel and resubmit')
-        transition(c,jid,'queued','local_operator')
-        return public(read_job(c,jid))
-
-
 def cancel(jid,actor='mcp'):
     with db(True) as c:
         row=read_job(c,jid)
-        if row['state'] in ('pending_approval','queued'):
+        if row['state']=='queued':
             transition(c,jid,'cancelled',actor)
         elif row['state']=='running' and not row['cancel']:
             c.execute('UPDATE jobs SET cancel=1,updated=? WHERE id=?',(time.time(),jid))
@@ -289,7 +283,7 @@ def system_status():
         row=c.execute("SELECT value FROM meta WHERE key='heartbeat'").fetchone()
         hb=json.loads(row[0]) if row else None
         counts={r[0]:r[1] for r in c.execute('SELECT state,count(*) FROM jobs GROUP BY state')}
-        return {'version':'0.7.0','worker_online':bool(hb and time.time()-hb['at']<45),'docker_ready':bool(hb and time.time()-hb['at']<45 and hb['docker_ready']),'last_heartbeat':hb['at'] if hb else None,'jobs':counts,'execution_mode':'isolated Docker, optional HTTPS egress proxy, scoped files, approved native jobs, optional dedicated native development'}
+        return {'version':'0.8.0','worker_online':bool(hb and time.time()-hb['at']<45),'docker_ready':bool(hb and time.time()-hb['at']<45 and hb['docker_ready']),'last_heartbeat':hb['at'] if hb else None,'jobs':counts,'execution_mode':'isolated Docker, optional HTTPS egress proxy, scoped files, unrestricted host execution','host_execution':'unrestricted, automatic, current macOS account'}
 
 
 def prune(days):
