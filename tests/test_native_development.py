@@ -55,6 +55,7 @@ class UnrestrictedHostTest(unittest.TestCase):
         spec['root']='/tmp'
         with self.assertRaises(ValueError): native.verify(native_dev.WORKSPACE,spec)
 
+    @unittest.skipUnless(Path('/bin/zsh').exists(),'zsh is required only on the supported macOS host')
     def test_shell_tool_queues_automatic_job(self):
         result=core.enqueue(native_dev.WORKSPACE,'shell',native_dev.spec(['/bin/zsh','-lc','printf SHELL_OK'],timeout=5))
         self.assertEqual(result['state'],'queued')
