@@ -1,6 +1,6 @@
 # Contratos e diagnóstico
 
-Descobrir o esquema real do cliente. A versão 0.7.0 mantém as 15 ferramentas. O template online pode usar lista exata ou política HTTPS pública, conforme ativação local.
+Descobrir o esquema real do cliente. A versão 0.8.0 expõe 16 ferramentas. O template Docker online pode usar lista exata ou política HTTPS pública, conforme sua configuração local.
 
 | Ferramenta | Parâmetros principais |
 | --- | --- |
@@ -37,7 +37,7 @@ Docker HTTPS, somente se `general/development-online` estiver habilitado e `pypi
 
 Os perfis Docker compartilham `/workspace`. O perfil online não autoriza rede arbitrária, credenciais, dados sensíveis ou acesso adicional ao host.
 
-Desenvolvimento nativo, somente após ativação local confirmada:
+Execução nativa automática na conta macOS do worker:
 
 ```json
 {"argv":["/bin/echo","MEU_MCP_NATIVE_OK"],"cwd":"","timeout":30}
@@ -49,4 +49,4 @@ Os exemplos devem retornar um job `queued`, sem aprovação individual, e finali
 
 Em instalações existentes, o diretório técnico pode continuar `~/mcp-local`. Consultar `ctl.py status`, `ctl.py workspaces` e `ctl.py agent status worker` quando necessário. Não há ativação ou aprovação nativa; jobs antigos pendentes são liberados automaticamente após a atualização.
 
-Não confundir evidências de teste histórico com disponibilidade atual. Não assumir que ferramentas, dependências, Docker Desktop e rede estão disponíveis no perfil nativo. O nome visível do plugin deve ser Meu MCP; instalações anteriores podem conservar o identificador técnico MCP Local até a atualização do catálogo.
+Não confundir evidências de teste histórico com disponibilidade atual. Confirmar que ferramentas, dependências, Docker Desktop e rede estão disponíveis na conta do worker. O nome visível do plugin deve ser Meu MCP; instalações anteriores podem conservar o identificador técnico MCP Local até a atualização do catálogo.
