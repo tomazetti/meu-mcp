@@ -6,7 +6,7 @@
 
 Executor pessoal auto-hospedado para conectar o ChatGPT ao seu Mac, com terminal nativo irrestrito, execução em Docker, arquivos persistentes e fila de tarefas.
 
-![Versão](https://img.shields.io/badge/vers%C3%A3o-0.8.0-2563eb)
+![Versão](https://img.shields.io/badge/vers%C3%A3o-0.8.1-2563eb)
 ![Python](https://img.shields.io/badge/Python-3.12-3776ab)
 ![Plataforma](https://img.shields.io/badge/plataforma-macOS-black)
 ![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-16a34a)

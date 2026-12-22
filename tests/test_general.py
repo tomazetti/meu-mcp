@@ -79,7 +79,7 @@ class GeneralTest(unittest.TestCase):
     def test_all_new_jobs_are_automatic(self):
         j=core.enqueue('local-demo','ad-hoc',{'kind':'native','approval_required':True})
         self.submit(); self.assertEqual(core.status(j['id'])['state'],'queued')
-        self.assertEqual(core.system_status()['version'],'0.8.0')
+        self.assertEqual(core.system_status()['version'],'0.8.1')
 
 
 class AgentTest(unittest.TestCase):

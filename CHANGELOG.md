@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 0.8.1
+
+- Histórico de jobs finalizados não bloqueia novos envios. O limite de jobs ativos passou de 16 para 256; o operador local pode ajustá-lo ou desativá-lo com `ctl.py set-queue-limit 0`.
+- O worker segue serial e consulta a fila por ordem de chegada sem carregar todos os jobs na memória. O status mostra a ocupação ativa separada do histórico.
+
 ## 0.8.0
 
 - Removido o fluxo de aprovação local e o estado funcional `pending_approval`; todos os novos jobs entram diretamente em `queued`.

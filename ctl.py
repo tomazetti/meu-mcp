@@ -248,6 +248,7 @@ def main():
     s=sub.add_parser('submit'); s.add_argument('project'); s.add_argument('recipe')
     for n in ('cancel','show','logs','inspect','ack-native-cleanup'):
         s=sub.add_parser(n); s.add_argument('id')
+    s=sub.add_parser('set-queue-limit'); s.add_argument('limit',type=int,help='max active jobs; 0 disables this limit')
     s=sub.add_parser('prune'); s.add_argument('--days',type=int,default=30)
     s=sub.add_parser('agent'); s.add_argument('action',choices=['install','stop','status','restart']); s.add_argument('service',choices=['worker','tunnel'])
     a=p.parse_args(); out=None
@@ -261,6 +262,7 @@ def main():
     elif a.cmd=='verify-native-development': out=verify_native_development()
     elif a.cmd=='workspaces': out=native.list_workspaces()
     elif a.cmd=='status': out=core.system_status()
+    elif a.cmd=='set-queue-limit': out=core.set_queue_limit(a.limit)
     elif a.cmd=='projects': out=core.list_projects()
     elif a.cmd=='validate-config':
         cfg=core.config(); native.config()

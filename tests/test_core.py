@@ -41,9 +41,57 @@ class QueueTest(unittest.TestCase):
         j=self.job(); core.append_log(j,b'a'*(core.LOG_CAP+1)); core.append_log(j,b'overflow')
         r=core.logs(j,0,100); self.assertEqual(len(r['text']),100); self.assertEqual(r['available_bytes'],core.LOG_CAP); self.assertTrue(r['truncated'])
         with self.assertRaises(ValueError): core.logs(j,0,20000)
-    def test_queue_cap(self):
-        for _ in range(core.MAX_ACTIVE): self.job()
-        with self.assertRaises(ValueError): self.job()
+    def test_default_queue_capacity(self):
+        for _ in range(core.DEFAULT_MAX_ACTIVE): self.job()
+        self.assertEqual(core.system_status()['queue'], {'active': 256, 'active_limit': 256})
+        with self.assertRaisesRegex(ValueError, 'Queue full: 256/256'):
+            self.job()
+
+    def test_terminal_jobs_remain_queryable_without_blocking_new_work(self):
+        core.set_queue_limit(1)
+        first = None
+        for _ in range(505):
+            j = self.job()
+            self.assertEqual(core.claim()['id'], j)
+            if first is None:
+                first = j
+                core.append_log(j,b'keep me')
+            core.complete(j,'succeeded',0)
+        self.assertEqual(core.logs(first)['text'], 'keep me')
+        self.assertEqual(core.system_status()['jobs'], {'succeeded': 505})
+        self.assertEqual(core.system_status()['queue']['active'], 0)
+        self.assertEqual(core.status(self.job())['state'], 'queued')
+
+    def test_limit_and_unlimited_mode_preserve_serial_processing(self):
+        core.set_queue_limit(1)
+        first = self.job()
+        self.assertEqual(core.claim()['id'], first)
+        with self.assertRaisesRegex(ValueError, 'Queue full: 1/1'):
+            self.job()
+        core.set_queue_limit(0)
+        ids = [self.job() for _ in range(core.DEFAULT_MAX_ACTIVE + 1)]
+        self.assertIsNone(core.claim())
+        self.assertIsNone(core.system_status()['queue']['active_limit'])
+        core.complete(first,'succeeded',0)
+        self.assertEqual(core.claim()['id'],ids[0])
+
+    def test_limit_rejects_invalid_values(self):
+        for limit in (-1, True, '0', 2**31):
+            with self.subTest(limit=limit), self.assertRaises(ValueError):
+                core.set_queue_limit(limit)
+        self.assertEqual(core.system_status()['queue']['active_limit'], core.DEFAULT_MAX_ACTIVE)
+
+    def test_offline_worker_preserves_fifo_for_eligible_jobs(self):
+        docker = self.job()
+        with patch.object(core.time, 'time', return_value=time.time()):
+            a = core.enqueue('host','native',{'kind':'native'})['id']
+            b = core.enqueue('host','native',{'kind':'native'})['id']
+        self.assertEqual(core.claim(docker_ready=False)['id'],a)
+        core.complete(a,'succeeded',0)
+        self.assertEqual(core.claim(docker_ready=False)['id'],b)
+        core.complete(b,'succeeded',0)
+        self.assertIsNone(core.claim(docker_ready=False))
+        self.assertEqual(core.claim()['id'],docker)
     def test_automatic_recipe(self):
         self.r['approval_required']=False; self.save(); j=self.job(); self.assertEqual(core.status(j)['state'],'queued')
     def test_image_tag_denied(self):

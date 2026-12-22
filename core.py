@@ -15,8 +15,8 @@ ID = re.compile(r'^[a-f0-9]{32}$')
 ACTIVE = ('queued', 'running', 'cleanup_pending')
 FINAL = ('succeeded', 'failed', 'cancelled', 'timed_out', 'interrupted')
 LOG_CAP = 131072
-MAX_JOBS = 500
-MAX_ACTIVE = 16
+DEFAULT_MAX_ACTIVE = 256
+VERSION = '0.8.1'
 
 
 def home():
@@ -89,6 +89,7 @@ def db(write=False):
           updated REAL NOT NULL, started REAL, finished REAL, exit_code INTEGER,
           cancel INTEGER NOT NULL DEFAULT 0, log BLOB NOT NULL DEFAULT X'',
           truncated INTEGER NOT NULL DEFAULT 0, outcome TEXT);
+          CREATE INDEX IF NOT EXISTS jobs_state_created ON jobs(state, created);
           CREATE TABLE IF NOT EXISTS audit(
             seq INTEGER PRIMARY KEY, job_id TEXT, at REAL NOT NULL,
             actor TEXT NOT NULL, event TEXT NOT NULL);
@@ -195,15 +196,31 @@ def verify_docker(project, name, spec):
     if spec.get('persistent_workspace'): general_root()
 
 
+def queue_limit(c):
+    row = c.execute("SELECT value FROM meta WHERE key='queue_active_limit'").fetchone()
+    return int(row[0]) if row else DEFAULT_MAX_ACTIVE
+
+
+def set_queue_limit(limit):
+    # Local operator setting shared by the CLI and all MCP sessions.
+    if type(limit) is not int or not 0 <= limit <= 2**31-1:
+        raise ValueError('Queue limit must be between 0 (unlimited) and 2147483647')
+    with db(True) as c:
+        c.execute("INSERT OR REPLACE INTO meta VALUES ('queue_active_limit',?)", (str(limit),))
+        audit(c, None, 'local', 'queue_active_limit:'+str(limit))
+    return {'active_limit': limit or None}
+
+
 def enqueue(project,name,r):
     jid = uuid.uuid4().hex
     now = time.time()
     state = 'queued'
     with db(True) as c:
-        if c.execute('SELECT count(*) FROM jobs').fetchone()[0] >= MAX_JOBS:
-            raise ValueError('Storage limit reached; local operator must prune jobs')
-        if c.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running','cleanup_pending')").fetchone()[0] >= MAX_ACTIVE:
-            raise ValueError('Queue full')
+        limit = queue_limit(c)
+        if limit:
+            active = c.execute('SELECT count(*) FROM jobs WHERE state IN (?,?,?)', ACTIVE).fetchone()[0]
+            if active >= limit:
+                raise ValueError(f'Queue full: {active}/{limit} active jobs (completed jobs do not count)')
         c.execute('INSERT INTO jobs(id,project,recipe,spec,state,created,updated) VALUES (?,?,?,?,?,?,?)', (jid,project,name,json.dumps(r,sort_keys=True),state,now,now))
         audit(c,jid,'mcp','submitted:'+state)
         return public(read_job(c,jid))
@@ -245,8 +262,13 @@ def claim(docker_ready=True):
     with db(True) as c:
         if c.execute("SELECT 1 FROM jobs WHERE state IN ('running','cleanup_pending')").fetchone():
             return None
-        rows=c.execute("SELECT * FROM jobs WHERE state='queued' ORDER BY created").fetchall()
-        row=next((r for r in rows if docker_ready or json.loads(r['spec']).get('kind')=='native'),None)
+        queued = "SELECT * FROM jobs WHERE state='queued' ORDER BY created, rowid"
+        if docker_ready:
+            row = c.execute(queued+' LIMIT 1').fetchone()
+        else:
+            rows = c.execute(queued)
+            row = next((r for r in rows if json.loads(r['spec']).get('kind')=='native'),None)
+            rows.close()
         if row is None: return None
         jid=row['id']
         now=time.time()
@@ -283,7 +305,7 @@ def system_status():
         row=c.execute("SELECT value FROM meta WHERE key='heartbeat'").fetchone()
         hb=json.loads(row[0]) if row else None
         counts={r[0]:r[1] for r in c.execute('SELECT state,count(*) FROM jobs GROUP BY state')}
-        return {'version':'0.8.0','worker_online':bool(hb and time.time()-hb['at']<45),'docker_ready':bool(hb and time.time()-hb['at']<45 and hb['docker_ready']),'last_heartbeat':hb['at'] if hb else None,'jobs':counts,'execution_mode':'isolated Docker, optional HTTPS egress proxy, scoped files, unrestricted host execution','host_execution':'unrestricted, automatic, current macOS account'}
+        return {'version':VERSION,'queue':{'active':sum(counts.get(s,0) for s in ACTIVE),'active_limit':queue_limit(c) or None},'worker_online':bool(hb and time.time()-hb['at']<45),'docker_ready':bool(hb and time.time()-hb['at']<45 and hb['docker_ready']),'last_heartbeat':hb['at'] if hb else None,'jobs':counts,'execution_mode':'isolated Docker, optional HTTPS egress proxy, scoped files, unrestricted host execution','host_execution':'unrestricted, automatic, current macOS account'}
 
 
 def prune(days):

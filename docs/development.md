@@ -83,8 +83,11 @@ brew services info openai/tools/tunnel-client
 | `show ID` | Consultar resultado |
 | `logs ID` | Consultar logs |
 | `cancel ID` | Cancelar job |
+| `set-queue-limit 256` | Ajustar capacidade de jobs ativos; use `0` para desativar o limite |
 | `prune --days 30` | Remover registros finalizados antigos |
 | `verify-native-development` | Verificar execução automática nativa |
+
+A fila padrão aceita 256 jobs ativos (na fila, em execução ou aguardando limpeza), com processamento serial. O limite local persiste entre reinícios. Jobs finalizados ficam disponíveis no histórico e não impedem novos envios; monitore o disco e use `prune` quando quiser expirar registros antigos. O histórico nunca é removido automaticamente.
 
 Não existe aprovação por job. Para jobs nativos com limpeza interrompida, verifique os processos localmente antes de usar `ack-native-cleanup ID`.
 

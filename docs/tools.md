@@ -1,10 +1,10 @@
 # Referência das ferramentas MCP
 
-A versão 0.8.0 expõe 16 ferramentas via stdio. Descubra o esquema atual pelo cliente MCP.
+A versão 0.8.1 expõe 16 ferramentas via stdio. Descubra o esquema atual pelo cliente MCP.
 
 | Ferramenta | Parâmetros | Finalidade |
 | --- | --- | --- |
-| `system_status` | nenhum | Versão, heartbeat, disponibilidade e fila |
+| `system_status` | nenhum | Versão, heartbeat, contagem por estado e capacidade ativa (`queue.active_limit` nulo significa ilimitado) |
 | `list_projects` | nenhum | Receitas e templates Docker autorizados |
 | `list_workspaces` | nenhum | Diretórios e receitas nativas autorizados |
 | `list_files` | workspace, path?, offset?, limit? | Listar diretório |
